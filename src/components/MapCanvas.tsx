@@ -19,7 +19,7 @@ import {
 import { tonedTileHref } from "../lib/tile-tone.js";
 import { createGenevaMap, basemapForYear } from "../../docs/lib/geneva-map.js";
 import { attachMarkers } from "../lib/markers.js";
-import { viewLimitsFor, startView } from "../lib/map-bounds.js";
+import { BOUNDS_PARAMS, viewLimitsFor, startView } from "../lib/map-bounds.js";
 import { DRAWER_PANEL_QUERY } from "./Drawer";
 import editions from "../../docs/data/zeitreise-editions.json";
 import layersData from "../../docs/data/swisstopo-layers.json";
@@ -86,7 +86,11 @@ export default function MapCanvas({
     };
     // the tone bakes into each tile at load (tile-tone.js) — CSS/SVG filters
     // on SVG elements are no-ops in WebKit, see the notes in global.css
-    const map = createGenevaMap({ ...hostSize(), tileHref: tonedTileHref });
+    const map = createGenevaMap({
+      ...hostSize(),
+      tileHref: tonedTileHref,
+      baseZoom: BOUNDS_PARAMS.baseZoom,
+    });
     hostEl.append(map.node);
     map.node.style.height = "100%"; // factory wrapper div must fill .map so the svg's 100% resolves
     map.svg
@@ -220,10 +224,13 @@ export default function MapCanvas({
       touched = true;
       if (cmd.action === "in") map.zoomBy(2);
       if (cmd.action === "out") map.zoomBy(0.5);
+      // camera targets are framed in the map area the UI leaves free, so a
+      // centred organisation or a fitted set never lands under the drawer
+      const rect = freeRect() ?? undefined;
       if (cmd.action === "center") {
         // 2x the fit/show-all pace: centering is a small hop, not a journey
         map.flyTo(
-          { center: cmd.center, zoom: map.zoomLevel() },
+          { center: cmd.center, zoom: map.zoomLevel(), rect },
           { duration: 400 },
         );
       }
@@ -242,11 +249,15 @@ export default function MapCanvas({
         // of a division-by-zero transform
         if (e - w < 5e-4 && n - s < 5e-4) {
           map.flyTo(
-            { center: [(w + e) / 2, (s + n) / 2], zoom: 17 },
+            { center: [(w + e) / 2, (s + n) / 2], zoom: 17, rect },
             { duration: 800 },
           );
         } else {
-          map.flyTo({ bbox: [w, s, e, n] }, { duration: 800 });
+          // a whole zoom level, so the fitted view is sharp
+          map.flyTo(
+            { bbox: [w, s, e, n], rect, wholeLevel: true },
+            { duration: 800 },
+          );
         }
       }
     });

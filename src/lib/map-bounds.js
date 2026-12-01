@@ -26,6 +26,10 @@ export const BOUNDS_PARAMS = {
   // edges (about 5.885° E, 46.134° N, 6.336° E): the tiles there are empty.
   // The scroll area stops at these values. The north has no such edge.
   mapEdge: { west: 5.89, south: 46.136, east: 6.33 },
+  // The whole scroll area stays loaded at this coarse level under the live
+  // tiles (about 20 tiles for each basemap edition). Zoom-out and "Show all"
+  // thus never open onto an empty area.
+  baseZoom: 12,
 };
 
 const TILE = 256; // px: the size of a map tile at its own zoom level
