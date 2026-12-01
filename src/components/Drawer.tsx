@@ -5,6 +5,10 @@ import clsx from "clsx";
 
 export type DrawerState = "closed" | "half" | "open";
 
+// From this width (= --breakpoint-desktop) the drawer is a static side panel.
+// Below it, the drawer is a bottom sheet.
+export const DRAWER_PANEL_QUERY = "(min-width: 80rem)";
+
 const useMediaQuery = (query: string) => {
   const match = useSignal(matchMedia(query).matches);
   useEffect(() => {
@@ -87,7 +91,7 @@ export default function Drawer({
     return () => ro.disconnect();
   }, []);
   const internal = useSignal<DrawerState>("half");
-  const isStatic = useMediaQuery("(min-width: 80rem)"); // = --breakpoint-desktop
+  const isStatic = useMediaQuery(DRAWER_PANEL_QUERY);
   const state = isStatic ? "open" : (controlled ?? internal.value);
   const set = (next: DrawerState) => {
     internal.value = next;
