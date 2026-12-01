@@ -253,7 +253,11 @@ export default function MapCanvas({
             { duration: 800 },
           );
         } else {
-          map.flyTo({ bbox: [w, s, e, n], rect }, { duration: 800 });
+          // a whole zoom level, so the fitted view is sharp
+          map.flyTo(
+            { bbox: [w, s, e, n], rect, wholeLevel: true },
+            { duration: 800 },
+          );
         }
       }
     });

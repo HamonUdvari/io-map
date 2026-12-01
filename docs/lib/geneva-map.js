@@ -23,10 +23,13 @@ export function centerTransform({center, zoom, width = 928, height = 500, rect =
   return d3.zoomIdentity.translate((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2).scale(k).translate(-ux, -uy);
 }
 
-export function bboxTransform({bbox: [w, s, e, n], pad = 0.85, width = 928, height = 500, rect = [0, 0, width, height]}) {
+// `wholeLevel` rounds the zoom down to a whole level. The tiles draw at their own
+// size there, so the map is sharp, and the bbox still fits.
+export function bboxTransform({bbox: [w, s, e, n], pad = 0.85, width = 928, height = 500, rect = [0, 0, width, height], wholeLevel = false}) {
   const [x0, y0] = unit([w, n]);
   const [x1, y1] = unit([e, s]);
-  const k = pad * Math.min((rect[2] - rect[0]) / (x1 - x0), (rect[3] - rect[1]) / (y1 - y0));
+  let k = pad * Math.min((rect[2] - rect[0]) / (x1 - x0), (rect[3] - rect[1]) / (y1 - y0));
+  if (wholeLevel) k = 256 * 2 ** Math.floor(Math.log2(k / 256));
   return d3.zoomIdentity.translate((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
 }
 
@@ -422,7 +425,7 @@ export function createGenevaMap({
     flyTo(target, {duration = 1500} = {}) {
       const rect = target.rect ?? [0, 0, width, height];
       const t = clamp(target.bbox
-        ? bboxTransform({bbox: target.bbox, pad: target.pad ?? 0.85, width, height, rect})
+        ? bboxTransform({bbox: target.bbox, pad: target.pad ?? 0.85, width, height, rect, wholeLevel: target.wholeLevel})
         : centerTransform({center: target.center, zoom: target.zoom ?? Math.log2(current.k / 256), width, height, rect}));
       ensureTiles(t); // prefetch: the destination's tiles cover every frame of the fly
       svg.transition().duration(duration).call(zoomBehavior.transform, t);
