@@ -24,7 +24,6 @@ import { tile as d3tile, tileWrap } from "npm:d3-tile";
 import { basemapForYear } from "../../docs/lib/geneva-map.js";
 import { tonedTileHref } from "./tile-tone.js";
 import { geoRows } from "./orgs.js";
-import { BOUNDS_PARAMS } from "./map-bounds.js";
 
 // The tuning knobs — how much to warm and how long to wait after activity.
 export const PRELOAD_PARAMS = {
@@ -37,7 +36,6 @@ export const PRELOAD_PARAMS = {
   // tiles the map currently displays must survive it (evicting an in-use
   // tile leaks its blob URL and undoes the warming this run just did)
   prebakeMax: 300,
-  minZoom: BOUNDS_PARAMS.minZoom, // the map cannot zoom out past this level
   maxZoom: 18,
   // tier 3 sweeps the whole points area for ALL editions up to this zoom
   // (~115 tiles/edition ≈ 0.5–1.5GB total); each step deeper roughly
@@ -71,6 +69,9 @@ function editionsOutward(times, i) {
   return out;
 }
 
+// the lowest tile level the map can show: its zoom-out stop
+const minTileZoom = (map) => Math.round(map.minZoomLevel());
+
 // the tiles covering the CURRENT viewport — the same d3-tile math the
 // factory renders with; `factor` rescales around the viewport center
 // (2 = one zoom level in, 0.5 = one out)
@@ -90,7 +91,7 @@ function viewportTiles(map, factor = 1) {
       height / 2 - (height / 2 - t.y) * factor,
     ])();
   const z = tiles.length > 0 ? tiles[0][2] : -1;
-  if (z < PRELOAD_PARAMS.minZoom || z > PRELOAD_PARAMS.maxZoom) return [];
+  if (z < minTileZoom(map) || z > PRELOAD_PARAMS.maxZoom) return [];
   return tiles;
 }
 
@@ -195,7 +196,7 @@ export function preloadBasemaps(map, year, { editions, layersData }) {
 
   // 3. everything, eventually: the whole points area for every edition,
   //    shallow zooms first (broad coverage before detail)
-  for (let z = PRELOAD_PARAMS.minZoom; z <= PRELOAD_PARAMS.areaMaxZoom; z++) {
+  for (let z = minTileZoom(map); z <= PRELOAD_PARAMS.areaMaxZoom; z++) {
     const zTiles = areaTiles(z);
     for (const y of outward) push(layerFor(y), zTiles, false);
   }
