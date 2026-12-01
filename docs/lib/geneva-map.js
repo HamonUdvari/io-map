@@ -15,10 +15,12 @@ export const PALAIS_DES_NATIONS = [6.1408064, 46.2257055];
 // Unit Web-Mercator projection: screen px = transform.apply(unit(lonlat)).
 const unit = d3.geoMercator().scale(1 / (2 * Math.PI)).translate([0, 0]);
 
-export function centerTransform({center, zoom, width = 928, height = 500}) {
+// `rect` is the part of the canvas that frames the target, as [x0, y0, x1, y1] in
+// canvas px (e.g. the area that a side panel leaves free). Default: the whole canvas.
+export function centerTransform({center, zoom, width = 928, height = 500, rect = [0, 0, width, height]}) {
   const k = 256 * 2 ** zoom;
   const [ux, uy] = unit(center);
-  return d3.zoomIdentity.translate(width / 2, height / 2).scale(k).translate(-ux, -uy);
+  return d3.zoomIdentity.translate((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2).scale(k).translate(-ux, -uy);
 }
 
 export function bboxTransform({bbox: [w, s, e, n], pad = 0.85, width = 928, height = 500}) {
@@ -73,8 +75,7 @@ export function createGenevaMap({
   minZoom = 7,
   maxZoom = 18,      // the swisstopo layers' tile matrices end at 18
   bw = false,
-  extent = null,     // optional lon/lat bbox clamping the view (e.g. GENEVA_BBOX): no panning
-                     // past its edges, and no zoom-out past the point where it covers the viewport
+  extent = null,     // optional lon/lat bbox clamping panning (e.g. GENEVA_BBOX)
   transform = null,  // optional initial transform (pass a zoomState holder's value)
   tileHref = null,   // optional async url -> displayed href (e.g. tone baked into tiles)
   tileFade = TILE_FADE // ms fade-in per tile; 0 = paint the instant a tile is ready
@@ -269,19 +270,18 @@ export function createGenevaMap({
     if (renderCb) renderCb(helpers());
   }
 
-  // The zoom-out floor: minZoom, raised with an extent to the scale at which the
-  // extent still covers the whole viewport (it depends on the canvas size).
-  function minScale() {
-    const base = 256 * 2 ** minZoom;
-    if (!extent) return base;
-    const [[x0, y0], [x1, y1]] = unitTranslateExtent(extent);
-    return Math.max(base, width / (x1 - x0), height / (y1 - y0));
-  }
+  // The viewport of the zoom behavior: the part of the canvas that `extent`
+  // limits, and the centre of a button zoom. resize() can set it (`viewRect`,
+  // [x0, y0, x1, y1] in canvas px). Without it: the whole canvas.
+  let viewRect = null;
+  const viewExtent = () => viewRect
+    ? [[viewRect[0], viewRect[1]], [viewRect[2], viewRect[3]]]
+    : [[0, 0], [width, height]];
 
   const zoomBehavior = d3.zoom()
       .clickDistance(4) // hand drift on a click must not suppress overlay click handlers
-      .scaleExtent([minScale(), 256 * 2 ** maxZoom])
-      .extent([[0, 0], [width, height]])
+      .scaleExtent([256 * 2 ** minZoom, 256 * 2 ** maxZoom])
+      .extent(viewExtent())
       .on("start", () => { zooming = true; })
       .on("zoom", ({transform: t}) => render(t))
       .on("end", () => { zooming = false; render(current); }); // settle: the covered level prunes the stack
@@ -293,12 +293,15 @@ export function createGenevaMap({
   function clamp(t) {
     const [k0, k1] = zoomBehavior.scaleExtent();
     const k = Math.max(k0, Math.min(k1, t.k));
+    const view = viewExtent();
     if (k !== t.k) {
-      const cx = (width / 2 - t.x) / t.k;
-      const cy = (height / 2 - t.y) / t.k;
-      t = d3.zoomIdentity.translate(width / 2 - cx * k, height / 2 - cy * k).scale(k);
+      const px = (view[0][0] + view[1][0]) / 2;
+      const py = (view[0][1] + view[1][1]) / 2;
+      const cx = (px - t.x) / t.k;
+      const cy = (py - t.y) / t.k;
+      t = d3.zoomIdentity.translate(px - cx * k, py - cy * k).scale(k);
     }
-    return zoomBehavior.constrain()(t, [[0, 0], [width, height]], zoomBehavior.translateExtent());
+    return zoomBehavior.constrain()(t, view, zoomBehavior.translateExtent());
   }
 
   svg.call(zoomBehavior).call(zoomBehavior.transform, clamp(current));
@@ -320,16 +323,35 @@ export function createGenevaMap({
     // Retarget the canvas to a new pixel size (e.g. a fullscreen host on window
     // resize): the viewBox and the tile/zoom extents follow, the geographic
     // center stays centered, and the render refetches tiles for the new extent.
-    resize(w, h) {
-      const t = current;
-      const dx = (w - width) / 2;
-      const dy = (h - height) / 2;
+    // `limits` (optional) sets, in the same step, the limits that follow the
+    // canvas size:
+    // - `viewRect`: see viewExtent. The point at its centre stays at its centre.
+    // - `minZoom`, `extent`: new values for the two options.
+    // - `view` ({center, zoom, rect}): the camera moves there, centred in `rect`
+    //   (default: the view rect).
+    /** @param {number} w @param {number} h
+     *  @param {{viewRect?: number[] | null, minZoom?: number, extent?: number[],
+     *    view?: {center: number[], zoom: number, rect?: number[]} | null} | null} [limits] */
+    resize(w, h, limits = null) {
+      const [[ax0, ay0], [ax1, ay1]] = viewExtent();
       width = w;
       height = h;
+      viewRect = limits?.viewRect ?? null;
+      minZoom = limits?.minZoom ?? minZoom;
+      if (limits?.extent) {
+        extent = limits.extent;
+        zoomBehavior.translateExtent(unitTranslateExtent(extent));
+      }
+      const [[bx0, by0], [bx1, by1]] = viewExtent();
       svg.attr("viewBox", [0, 0, width, height]);
       tile.extent([[0, 0], [width, height]]);
-      zoomBehavior.extent([[0, 0], [width, height]]).scaleExtent([minScale(), 256 * 2 ** maxZoom]);
-      svg.call(zoomBehavior.transform, clamp(d3.zoomIdentity.translate(t.x + dx, t.y + dy).scale(t.k)));
+      zoomBehavior.extent(viewExtent()).scaleExtent([256 * 2 ** minZoom, 256 * 2 ** maxZoom]);
+      const t = limits?.view
+        ? centerTransform({rect: viewRect ?? undefined, ...limits.view, width, height})
+        : d3.zoomIdentity
+            .translate(current.x + (bx0 + bx1 - ax0 - ax1) / 2, current.y + (by0 + by1 - ay0 - ay1) / 2)
+            .scale(current.k);
+      svg.call(zoomBehavior.transform, clamp(t));
     },
     setOverlay(drawFn) {
       overlayDraw = drawFn;
