@@ -52,6 +52,11 @@
   --marker-selected-scale: 1.2; /* the selected marker; also the echo of a list row */
   --marker-selected-ring-width: 2px; /* the dark ring of the selected marker */
 
+  /* The line of the information box: the border of the square chips ("In
+     this infobox") and the line under each row of the facts. One value, so
+     that the two stay the same. */
+  --infobox-line-width: 1px;
+
   --radius-io-panel: 0.75rem; /* 12px — infobox/panel corners */
   --radius-io-pill: 1.5rem; /* 24px — nav pills, search, buttons */
 
@@ -69,6 +74,12 @@
      navigation has the same width, so the timeline and the chips are above
      the map and never above the panel. */
   --panel-width: 24.3125rem; /* 389px */
+
+  /* The space on the two sides of the title row of the drawer. The content
+     of the drawer uses the same value (the search field, the rows of the
+     list, and the infobox), so that it starts under the title and ends under
+     the close cross. */
+  --drawer-inset: calc(var(--spacing) * 4); /* 16px */
 
   --color-primary: var(--color-io-neutral-50);
   --color-onprimary: var(--color-io-neutral-950);
@@ -450,7 +461,7 @@
     /* the title row, under the grabber. It centers itself in the free space
        of the header (auto margins): the header has a minimum height */
     .drawer-header-row {
-      @apply my-auto flex items-center gap-2 px-4;
+      @apply my-auto flex items-center gap-2 px-(--drawer-inset);
 
       /* with the close cross: the cross is a 48px wide box that sits flush
          with the edge */
@@ -510,7 +521,7 @@
     @apply py-2 text-io-title font-bold;
   }
 
-  /* Selected organisation detail (Figma 49-7140): photo, meta, about, anchor
+  /* Selected organisation detail (Figma component "InfoBox"): photo, meta, about, anchor
      nav, timeline, nearest — on the category-tinted drawer surface */
   .infobox {
     /* pt only — the nearest section (last child) runs into the drawer's
@@ -518,7 +529,7 @@
     @apply flex flex-col gap-4 pt-2;
 
     .infobox-photo {
-      @apply flex flex-col gap-1 px-2;
+      @apply flex flex-col gap-1 px-(--drawer-inset);
 
       img {
         @apply w-full rounded-io-panel;
@@ -529,21 +540,39 @@
       }
     }
 
-    /* TODO(design): wording/treatment of the absence note (closed years) */
-    .infobox-absent {
-      @apply px-2 text-io-sm font-bold;
-    }
-
+    /* The facts as name and value pairs (a dl): two columns of the same
+       width, the names on the left and the values on the right. A line under
+       each row, as thick as the border of the chips below. */
     .infobox-meta {
-      @apply flex flex-col gap-1 px-2 text-io-sm;
+      @apply grid grid-cols-2 px-(--drawer-inset) text-io-sm;
+
+      dt,
+      dd {
+        @apply border-b-(length:--infobox-line-width) border-io-neutral-950 py-1;
+      }
+
+      dt {
+        @apply pr-4;
+      }
+
+      /* the status of the organisation in the viewed year: bold when it is
+         not "present", so that a closed organisation shows */
+      .infobox-status:not([data-status^="present"]) {
+        @apply font-bold;
+      }
+
+      /* a year of the status: a link to that year of the timeline */
+      a {
+        @apply underline [text-underline-position:from-font];
+      }
     }
 
     .infobox-about {
-      @apply px-2 text-io-base;
+      @apply px-(--drawer-inset) text-io-base;
     }
 
     .infobox-anchors-title {
-      @apply px-2 text-io-base font-bold;
+      @apply px-(--drawer-inset) text-io-base font-bold;
     }
 
     /* anchor nav: bordered sharp-cornered chips — deliberately NOT the pill
@@ -552,11 +581,16 @@
        range is the whole infobox; the title above scrolls away. The -mt
        closes the column gap back to chip spacing. */
     .infobox-anchors {
-      @apply -mt-3 flex flex-wrap items-center gap-1 px-2 py-1;
+      @apply -mt-3 flex items-center gap-1 px-(--drawer-inset) py-1;
       @apply sticky top-0 z-10 bg-(--drawer-surface);
+      /* always one line: a jump lands a fixed distance below this bar
+         (scroll-mt-12 on the targets). On a very narrow phone the chips do
+         not all fit; the row then scrolls sideways. contain: the width of
+         the chips must not make the box wider than the drawer. */
+      @apply overflow-x-auto contain-inline-size;
 
       a {
-        @apply border border-io-neutral-950 p-1 text-io-base font-bold;
+        @apply shrink-0 border-(length:--infobox-line-width) border-io-neutral-950 p-1 text-io-base font-bold whitespace-nowrap;
       }
     }
 
@@ -566,7 +600,7 @@
       @apply scroll-mt-12;
 
       h3 {
-        @apply p-2 text-io-base font-bold;
+        @apply px-(--drawer-inset) py-2 text-io-base font-bold;
       }
     }
 
@@ -575,38 +609,46 @@
     }
   }
 
-  /* One year of an organisation's history (Figma TimelineEntry): bullet dot,
-     bold year, event blocks with notes and source refs */
+  /* The timeline of an organisation: one row for each year, with the year on
+     the left and its events on the right. The rows share the two columns of
+     the list (subgrid), so all events start at one edge. The name is not
+     "timeline": that is the year slider of the navigation. */
+  .timeline-entries {
+    @apply grid grid-cols-[max-content_1fr] gap-x-4 gap-y-3 px-(--drawer-inset) pb-3;
+  }
+
+  /* One year of an organisation's history (Figma TimelineEntry): bold year,
+     event blocks with notes */
   .timeline-entry {
-    @apply flex items-start gap-2 p-1;
+    @apply col-span-full grid grid-cols-subgrid items-baseline;
+    /* a link to a year lands below the sticky chip bar, like the sections */
+    @apply scroll-mt-12;
 
-    .timeline-entry-dot {
-      @apply mt-1.5 size-3 shrink-0 rounded-full bg-io-neutral-950;
-    }
-
-    .timeline-entry-body {
-      @apply flex min-w-0 grow flex-col gap-2;
-    }
-
+    /* The year is in the Mono cut of the font: its digits have one width, so
+       the years line up digit by digit. (The trial cut of OT Alpha has no
+       tabular figures: tabular-nums has no effect on it.) The Mono digits
+       are far apart, so the spacing is a little tighter. */
     .timeline-entry-year {
-      @apply text-io-base font-bold;
+      @apply font-(family-name:--font-alpha-mono) text-io-base font-bold tracking-[-0.02em];
+
+      /* a year that shows the map in that year: a button with the look of a
+         link, like the years of the status row */
+      button {
+        @apply cursor-pointer underline [text-underline-position:from-font];
+      }
+    }
+
+    .timeline-entry-events {
+      @apply flex min-w-0 flex-col gap-2;
     }
 
     .timeline-entry-event {
-      @apply flex flex-col gap-1 pb-3 pl-1 text-io-base;
+      @apply flex flex-col gap-1 text-io-base;
       @apply wrap-break-word; /* unbroken tokens (long URLs in notes/refs) */
     }
 
     .timeline-entry-title {
       @apply text-io-base font-bold;
-    }
-
-    .timeline-entry-sources {
-      @apply flex flex-col gap-1 text-io-sm;
-
-      a {
-        @apply underline [text-underline-position:from-font];
-      }
     }
   }
 
@@ -632,9 +674,12 @@
   }
 
   /* the filter's slot in the drawer: pinned above the scrolling list, panel
-     background so rows slide under, page-rhythm inset (Figma panel: x=8) */
+     background so rows slide under. The field has the colour of the panel,
+     so its edge does not show: what must start under the title is its
+     magnifier. The slot is thus narrower than the inset by the inner space
+     of the field (2 units). */
   .org-filter {
-    @apply sticky top-0 z-10 bg-io-neutral-50 p-2;
+    @apply sticky top-0 z-10 bg-io-neutral-50 px-[calc(var(--drawer-inset)-var(--spacing)*2)] py-2;
   }
 
   .filter-panel {
@@ -727,6 +772,14 @@
   .table-item {
     @apply flex items-center gap-2 px-2 py-1.5;
     @apply text-io-base text-io-neutral-950 odd:bg-io-neutral-100 even:bg-io-neutral-50;
+
+    /* in the drawer (the list) and in the infobox (the nearest list) a row
+       keeps its stripe from edge to edge; its content starts under the title
+       and ends under the close cross */
+    .drawer &,
+    .infobox & {
+      @apply px-(--drawer-inset);
+    }
 
     /* clickable rows (drawer table): row click opens the infobox */
     &[role="button"] {
