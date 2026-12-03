@@ -36,6 +36,21 @@
   --color-io-pr-500: #fdc086; /* Permanent Representations */
   --color-io-ngo-500: #7fc97f; /* Non-governmental Organisations */
   --color-io-io-500: #beaed4; /* International Organisations */
+  /* The fourth category (the Graduate Institute and its predecessors; Figma:
+     special). All four colours are from the d3 scheme "Accent". The magenta is
+     the one free colour of the set that shows as a dot on white and keeps
+     neutral-950 text readable on a tinted drawer. The colours become
+     parameters of the CMS (issue #53). */
+  --color-io-special-500: #f0027f;
+
+  /* The look of a map marker (.marker). Each value is a setting
+     (src/lib/settings-schema.js, group "markerStyle"): the tuning panel
+     changes it live. */
+  --marker-outline-width: 1px; /* the light line around each circle */
+  --marker-opacity: 100%; /* the fill of a category marker */
+  --marker-hover-opacity: 75%; /* the same, under the pointer */
+  --marker-selected-scale: 1.2; /* the selected marker; also the echo of a list row */
+  --marker-selected-ring-width: 2px; /* the dark ring of the selected marker */
 
   --radius-io-panel: 0.75rem; /* 12px — infobox/panel corners */
   --radius-io-pill: 1.5rem; /* 24px — nav pills, search, buttons */
@@ -49,6 +64,11 @@
   --page-py: calc(var(--spacing) * 2); /* 8px */
   --page-py-tablet: calc(var(--spacing) * 2); /* 8px */
   --page-py-desktop: calc(var(--spacing) * 2); /* 8px */
+
+  /* The width of the drawer panel on desktop. The first column of the
+     navigation has the same width, so the timeline and the chips are above
+     the map and never above the panel. */
+  --panel-width: 24.3125rem; /* 389px */
 
   --color-primary: var(--color-io-neutral-50);
   --color-onprimary: var(--color-io-neutral-950);
@@ -153,8 +173,12 @@
   }
 
   /* Base/tablet: buttons row (pushed apart), timeline, filters. Desktop: one row —
-     title | space | timeline · filters | space | lang. Tracks are auto so the
-     buttons stay in charge of their own size; items-start stops vertical stretch. */
+     title | timeline · filters | lang. The first column is as wide as the
+     drawer panel below it, so the title is above the panel, and the timeline
+     and the filters (one group, .nav-controls) are centred above the map.
+     When the group does not fit on one line, the filters go under the
+     timeline: right of the panel, never above it. items-start stops vertical
+     stretch. */
   .nav {
     /* the page overlay is pointer-events-none so the map stays interactive —
        re-enable events on the nav ITEMS only (not this grid box: its empty
@@ -172,8 +196,8 @@
       "filters filters";
 
     @variant desktop {
-      @apply grid-cols-[auto_1fr_auto_auto_1fr_auto];
-      grid-template-areas: "title . timeline filters . lang";
+      @apply grid-cols-[calc(var(--panel-width)+var(--page-px))_1fr_auto];
+      grid-template-areas: "title controls lang";
     }
 
     /* buttons hug their content — grid items otherwise stretch to the track,
@@ -181,6 +205,24 @@
     .nav-title {
       @apply pointer-events-auto ml-(--page-px) justify-self-start;
       grid-area: title;
+    }
+
+    /* The timeline and the filters. Base/tablet: no box, so the two are rows
+       of the grid. Desktop: a centred flex row that wraps. The filters are one
+       item that does not fit beside the timeline on a narrower window: the
+       browser then moves all of them to a second, centred line. No breakpoint:
+       the content decides (the labels will change with the CMS and in French).
+       The box is one line high (h-10, the height of the timeline): the second
+       line hangs below the navigation, beside the panel, so the panel keeps
+       its place. px-2 keeps the distance to the panel and to the language
+       button. */
+    .nav-controls {
+      @apply contents;
+
+      @variant desktop {
+        @apply flex h-10 min-w-0 flex-wrap content-start items-start justify-center gap-2 px-2;
+        grid-area: controls;
+      }
     }
 
     .nav-timeline {
@@ -262,8 +304,11 @@
        rhythm. Desktop places the filters mid-row — no bleed, no padding. */
     @apply px-(--page-px);
 
+    /* desktop: no scroll and no bleed. The row is beside the timeline, or
+       under it as a whole (see .nav-controls). When one line is too narrow
+       for all chips (long labels), the chips wrap, centred */
     @variant desktop {
-      @apply px-0;
+      @apply flex-wrap justify-center overflow-visible px-0;
     }
 
     .category-filter-item {
@@ -306,10 +351,14 @@
       &[data-category="io"] {
         @apply bg-io-io-500;
       }
+
+      &[data-category="special"] {
+        @apply bg-io-special-500;
+      }
     }
   }
 
-  /* Organisations drawer (Figma Table-Popover): non-modal bottom sheet, three
+  /* The drawer (Figma "Drawer"): non-modal bottom sheet, three
      detents — closed (header peek), half (header + ~5 table rows, the default
      so mobile shows what is inside), open. The grid places the END state
      (expanded, filling the row under the nav); the other detents slide down
@@ -339,7 +388,7 @@
        + max-h: short content hugs, long content fills and scrolls (mobile
        keeps the stretched height — the detent math needs it) */
     @variant desktop {
-      @apply w-full max-w-[24.3125rem] justify-self-start; /* 389px */
+      @apply w-full max-w-(--panel-width) justify-self-start;
       @apply max-h-full self-start;
       @apply mb-(--page-py) ml-(--page-px);
       @apply rounded-io-panel;
@@ -359,32 +408,74 @@
     }
 
     .drawer-header {
-      /* min-h fixed (the peek VAR now follows the measured header height —
-         set inline by Drawer — so it must not feed back into this) */
-      @apply flex min-h-12 shrink-0 items-center justify-between gap-2 pl-4;
+      /* a column: the grabber, then the title row. min-h fixed (the peek VAR
+         now follows the measured header height — set inline by Drawer — so
+         it must not feed back into this) */
+      @apply flex min-h-12 shrink-0 flex-col;
       @apply text-io-base font-bold;
       @apply cursor-grab touch-none select-none active:cursor-grabbing;
 
-      /* desktop: nothing to grab; the close cross sits flush like the
-         mobile arrow (no extra right padding) */
+      /* desktop: nothing to grab */
       @variant desktop {
         @apply cursor-auto active:cursor-auto;
       }
     }
 
-    .drawer-arrow {
-      /* fixed 48px box, pinned to the TOP of a wrapped title (its icon
-         centers on the first line) */
-      @apply grid size-12 shrink-0 cursor-pointer place-items-center self-start;
+    /* Grabber (Figma "Drawer/Grabber"): the short bar at the top of the
+       bottom sheet, the first item of the header, in the layout flow. It
+       shows that the sheet can move. For the keyboard and for screen readers
+       it is the button that opens and closes the sheet. Pointers pass
+       through it to the header, so a drag can start on it and a tap opens or
+       closes the sheet. */
+    .drawer-grabber {
+      @apply pointer-events-none mt-2 h-1 w-12 shrink-0 self-center;
+      @apply rounded-full bg-io-neutral-950;
 
-      svg {
-        /* quick flip on state change (transition-transform covers rotate in v4) */
-        @apply transition-transform duration-200 ease-out motion-reduce:transition-none;
+      &:focus-visible {
+        @apply outline-offset-4;
+      }
+
+      /* forced colours (high contrast): the browser replaces the background,
+         and the bar is only a background. A system colour stays */
+      @variant forced-colors {
+        @apply bg-[ButtonText];
+      }
+
+      /* desktop: a static panel, no grabber */
+      @variant desktop {
+        @apply hidden;
       }
     }
 
-    &[data-state="open"] .drawer-arrow svg {
-      @apply rotate-180;
+    /* the title row, under the grabber. It centers itself in the free space
+       of the header (auto margins): the header has a minimum height */
+    .drawer-header-row {
+      @apply my-auto flex items-center gap-2 px-4;
+
+      /* with the close cross: the cross is a 48px wide box that sits flush
+         with the edge */
+      &:has(.drawer-close) {
+        @apply pr-0;
+      }
+    }
+
+    /* the title (Figma "Drawer header title"): the header slot. It takes the
+       free width of the row, so the cross stays at the end */
+    .drawer-header-title {
+      @apply min-w-0 grow;
+    }
+
+    /* the close cross (Figma "Drawer/Close"): at the end of the title row,
+       on all layouts. As tall as a one-line title (40px) and pinned to the
+       TOP of a wrapped title, so its icon centers on the first line */
+    .drawer-close {
+      @apply grid h-10 w-12 shrink-0 cursor-pointer place-items-center self-start;
+
+      /* the cross is flush with the edge of the drawer, which clips: draw
+         the focus ring inside the box */
+      &:focus-visible {
+        @apply -outline-offset-4;
+      }
     }
 
     .drawer-content {
@@ -408,6 +499,10 @@
 
   .drawer.drawer-tinted-io {
     --drawer-surface: var(--color-io-io-500);
+  }
+
+  .drawer.drawer-tinted-special {
+    --drawer-surface: var(--color-io-special-500);
   }
 
   /* the selected organisation's title in the drawer header (wraps) */
@@ -566,8 +661,8 @@
   /* Map marker (Figma “Map Node”). One class set for both worlds: bg- and
      border utilities style HTML markers, fill- and stroke- the d3 SVG circles. */
   .marker {
-    @apply rounded-full border border-io-neutral-50 text-io-lg text-io-neutral-50;
-    @apply stroke-io-neutral-50 stroke-1;
+    @apply rounded-full border-(length:--marker-outline-width) border-io-neutral-50 text-io-lg text-io-neutral-50;
+    @apply stroke-io-neutral-50 stroke-(length:--marker-outline-width);
     /* the selection scale animates (dot pop before the infobox opens); only
        the circle's own scale — positions move via attrs, untouched by this.
        The origin lives HERE, not on .marker-selected: if it left with the
@@ -576,18 +671,23 @@
     @apply origin-center [transform-box:fill-box];
 
     &.marker-pr {
-      @apply bg-io-pr-500 hover:bg-io-pr-500/75;
-      @apply fill-io-pr-500 hover:fill-io-pr-500/75;
+      @apply bg-io-pr-500/(--marker-opacity) hover:bg-io-pr-500/(--marker-hover-opacity);
+      @apply fill-io-pr-500/(--marker-opacity) hover:fill-io-pr-500/(--marker-hover-opacity);
     }
 
     &.marker-ngo {
-      @apply bg-io-ngo-500 hover:bg-io-ngo-500/75;
-      @apply fill-io-ngo-500 hover:fill-io-ngo-500/75;
+      @apply bg-io-ngo-500/(--marker-opacity) hover:bg-io-ngo-500/(--marker-hover-opacity);
+      @apply fill-io-ngo-500/(--marker-opacity) hover:fill-io-ngo-500/(--marker-hover-opacity);
     }
 
     &.marker-io {
-      @apply bg-io-io-500 hover:bg-io-io-500/75;
-      @apply fill-io-io-500 hover:fill-io-io-500/75;
+      @apply bg-io-io-500/(--marker-opacity) hover:bg-io-io-500/(--marker-hover-opacity);
+      @apply fill-io-io-500/(--marker-opacity) hover:fill-io-io-500/(--marker-hover-opacity);
+    }
+
+    &.marker-special {
+      @apply bg-io-special-500/(--marker-opacity) hover:bg-io-special-500/(--marker-hover-opacity);
+      @apply fill-io-special-500/(--marker-opacity) hover:fill-io-special-500/(--marker-hover-opacity);
     }
 
     &.marker-cluster {
@@ -607,13 +707,13 @@
        with a thinner ring; declared BEFORE marker-selected so a selected
        marker wins if both ever apply */
     &.marker-hint {
-      @apply scale-120;
+      @apply scale-(--marker-selected-scale);
       @apply stroke-io-neutral-950 stroke-1;
     }
 
     &.marker-selected {
-      @apply scale-120;
-      @apply stroke-io-neutral-950 stroke-2;
+      @apply scale-(--marker-selected-scale);
+      @apply stroke-io-neutral-950 stroke-(length:--marker-selected-ring-width);
     }
   }
 
@@ -652,6 +752,10 @@
 
       &[data-category="io"] {
         @apply bg-io-io-500/75;
+      }
+
+      &[data-category="special"] {
+        @apply bg-io-special-500/75;
       }
     }
 

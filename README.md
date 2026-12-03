@@ -66,7 +66,7 @@ Open data questions and assumptions to verify are tracked in [THINGS-TO-CHECK.md
 ### v1 proof of concept (archive)
 
 * `docs/index.html` – landing page linking all experiments
-* `docs/io-map.html` – main notebook: historical map overlays + organizations by year
+* `docs/io-map.html` – main notebook: historical map overlays + organisations by year
 * `docs/zoomable-geneva-map-tiles.html` – d3-tile + d3-zoom basics
 * `docs/static-geneva-raster-tiles.html` – static Mercator raster tiles
 * `docs/static-geneva-raster-tiles-image-overlay.html` – georeferenced 1943 map overlay

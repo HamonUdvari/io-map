@@ -12,6 +12,7 @@ import geocodeCache from "../../docs/data/geocode-v3.json";
 import overridesText from "../../docs/data/geocode-overrides.csv?raw";
 import { csvParse } from "d3";
 import { joinGeocode } from "../../docs/lib/io-data.js";
+import { CATEGORY_KEYS, CATEGORY_ORDER } from "./categories.js";
 
 // Presence rule knobs.
 export const PRESENCE = {
@@ -93,13 +94,10 @@ export function pointsIn(year) {
   return presentIn(year).filter((d) => d.lat != null && d.long != null);
 }
 
-// filterCategory -> the filter-chip / marker key; null = categoryless
-const CATEGORY_KEYS = {
-  "Permanent Representation": "pr",
-  "International Organisation": "io",
-  "Non-governmental Organisation": "ngo",
-};
+// the keys, the order and the labels of the categories are in categories.js
+export { CATEGORY_ORDER };
 
+// filterCategory -> the filter-chip / marker key; null = categoryless
 export function categoryKey(d) {
   return CATEGORY_KEYS[d.filterCategory] ?? null;
 }
@@ -109,7 +107,7 @@ const fold = (s) =>
   s
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
+    .replace(/[\u0300-\u036f]/g, "");
 
 // matches the name of the year in both languages, and the identifier (so a
 // former or later name of the same organisation still finds it)

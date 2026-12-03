@@ -9,6 +9,8 @@ import {
   categoryKey,
   orgStateIn,
 } from "./orgs.js";
+import { CATEGORY_LABELS } from "./categories.js";
+import { SETTINGS } from "./settings.js";
 import { haversineMeters, formatDistance } from "../../docs/lib/io-data.js";
 
 // literal "no" is the sheet's explicit none placeholder
@@ -61,7 +63,9 @@ export function orgInfo(id, year) {
     id,
     name: row.nameEN, // the name carried in the described year
     nameFR: hasContent(row.nameFR) ? row.nameFR : null,
-    category: row.filterCategory,
+    // the label of the category, as on the filter chip; a value without a
+    // category shows as it is in the data
+    category: CATEGORY_LABELS[categoryKey(row)] ?? row.filterCategory,
     key: categoryKey(row),
     prefix: PREFIXES[row.filterCategory] ?? null,
     region: hasContent(row.filterRegion) ? row.filterRegion : null,
@@ -202,27 +206,35 @@ export function decadeGroups(groups) {
   return decades;
 }
 
-// Nearest organisations for the table (Figma right-side info): every org
-// within `radius` meters — or the `min` closest when the neighbourhood is
-// sparser than that — among the orgs the GLOBAL filters allow (category
-// chips + name query, like the map). The selected org itself anchors from
-// the unfiltered set, so filters never orphan it. "same addr." under a
-// metre.
+// Nearest organisations for the table (Figma right-side info): the orgs
+// within `radius` meters, nearest first, at most `max` of them. The quarter
+// of the Place des Nations has more than 100 orgs within 500 m. When the
+// neighbourhood is sparser than `min`: the `min` closest. `radius` and `max`
+// are settings (group "nearest" in src/data/map-settings.json).
+// The list follows the category chips, like the map. It does not follow the
+// name filter: a name that found the org must not empty its neighbourhood.
+// The selected org itself anchors from the unfiltered set, so the chips
+// never orphan it. "same addr." under a metre.
 /**
  * @param {string} id uniqueName
  * @param {number} year
- * @param {{cats?: string[], query?: string, radius?: number, min?: number}} [options]
+ * @param {{cats?: string[], radius?: number, min?: number, max?: number}} [options]
  */
 export function nearestTo(
   id,
   year,
-  { cats = [], query = "", radius = 500, min = 5 } = {},
+  {
+    cats = [],
+    radius = SETTINGS.nearest.nearestRadius,
+    min = 5,
+    max = SETTINGS.nearest.nearestMax,
+  } = {},
 ) {
   const self = pointsIn(year).find((d) => d.uniqueName === id);
   if (!self) return [];
   // distances from self only (O(n)) — io-data's nearestNeighbors builds the
   // full all-pairs map, too slow to run per render during a year drag
-  const sorted = filteredPoints(year, cats, query)
+  const sorted = filteredPoints(year, cats, "")
     .filter((d) => d.uniqueName !== id)
     .map((point) => ({
       point,
@@ -233,12 +245,12 @@ export function nearestTo(
         a.meters - b.meters || (a.point.nameEN < b.point.nameEN ? -1 : 1),
     );
   const within = sorted.filter((n) => n.meters <= radius);
-  return (within.length >= min ? within : sorted.slice(0, min)).map(
-    ({ point, meters }) => ({
-      id: point.uniqueName,
-      name: point.nameEN,
-      category: categoryKey(point),
-      right: meters < 1 ? "same addr." : formatDistance(meters),
-    }),
-  );
+  const kept =
+    within.length >= min ? within.slice(0, max) : sorted.slice(0, min);
+  return kept.map(({ point, meters }) => ({
+    id: point.uniqueName,
+    name: point.nameEN,
+    category: categoryKey(point),
+    right: meters < 1 ? "same addr." : formatDistance(meters),
+  }));
 }

@@ -23,6 +23,7 @@ import {
   decadeGroups,
   nearestTo,
 } from "../lib/org-info.js";
+import { settingsVersion } from "../lib/settings.js";
 import Drawer, { type DrawerState } from "./Drawer";
 import InfoBox from "./InfoBox";
 import Table from "./Table";
@@ -33,6 +34,7 @@ const TINTS: Record<string, string> = {
   pr: "drawer-tinted-pr",
   ngo: "drawer-tinted-ngo",
   io: "drawer-tinted-io",
+  special: "drawer-tinted-special",
 };
 
 // Island: the organisations drawer. Two modes on one Drawer:
@@ -47,6 +49,8 @@ export default function Organisations({
   class?: string;
 }) {
   const drawer = useSignal<DrawerState>("half");
+  // a changed setting (tuning panel) can change the nearest list
+  void settingsVersion.value;
   const selected = selectedOrg.value;
   const points = pointsIn(year.value);
 
@@ -129,7 +133,6 @@ export default function Organisations({
           decades={decadeGroups(groups)}
           nearest={nearestTo(info.id, year.value, {
             cats: categories.value,
-            query: query.value,
           })}
           onSelectNearest={selectRow}
           onHoverNearest={hoverRow}
