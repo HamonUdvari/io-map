@@ -2,12 +2,14 @@ import clsx from "clsx";
 
 export type Category = { id: string; label: string };
 
-// The organisation categories (Figma "CategorySlider" labels). The ids are
-// the keys of orgs.js CATEGORY_ORDER.
+// The organisation categories (Figma "CategoryFilter"). The ids are the keys
+// of orgs.js CATEGORY_ORDER. The labels are the category values of the
+// dataset (column `filterCategory`), letter for letter: the data is the
+// reference for spelling.
 export const CATEGORIES: Category[] = [
   { id: "pr", label: "Permanent Representation" },
-  { id: "ngo", label: "Non Governmental Organization" },
-  { id: "io", label: "International Organization" },
+  { id: "ngo", label: "Non-governmental Organisation" },
+  { id: "io", label: "International Organisation" },
   // TODO(design): label of the fourth category — the dataset's own term for now
   { id: "special", label: "Special Category" },
 ];

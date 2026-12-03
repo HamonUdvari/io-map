@@ -146,27 +146,29 @@ export function eventGroups(history) {
   return groups;
 }
 
-// Nearest organisations for the table (Figma right-side info): every org
-// within `radius` meters — or the `min` closest when the neighbourhood is
-// sparser than that — among the orgs the GLOBAL filters allow (category
-// chips + name query, like the map). The selected org itself anchors from
-// the unfiltered set, so filters never orphan it. "same addr." under a
-// metre.
+// Nearest organisations for the table (Figma right-side info): the orgs
+// within `radius` meters, nearest first, at most `max` of them. The quarter
+// of the Place des Nations has more than 100 orgs within 500 m. When the
+// neighbourhood is sparser than `min`: the `min` closest.
+// The list follows the category chips, like the map. It does not follow the
+// name filter: a name that found the org must not empty its neighbourhood.
+// The selected org itself anchors from the unfiltered set, so the chips
+// never orphan it. "same addr." under a metre.
 /**
  * @param {string} id uniqueName
  * @param {number} year
- * @param {{cats?: string[], query?: string, radius?: number, min?: number}} [options]
+ * @param {{cats?: string[], radius?: number, min?: number, max?: number}} [options]
  */
 export function nearestTo(
   id,
   year,
-  { cats = [], query = "", radius = 500, min = 5 } = {},
+  { cats = [], radius = 500, min = 5, max = 50 } = {},
 ) {
   const self = pointsIn(year).find((d) => d.uniqueName === id);
   if (!self) return [];
   // distances from self only (O(n)) — io-data's nearestNeighbors builds the
   // full all-pairs map, too slow to run per render during a year drag
-  const sorted = filteredPoints(year, cats, query)
+  const sorted = filteredPoints(year, cats, "")
     .filter((d) => d.uniqueName !== id)
     .map((point) => ({
       point,
@@ -177,14 +179,14 @@ export function nearestTo(
         a.meters - b.meters || (a.point.nameEN < b.point.nameEN ? -1 : 1),
     );
   const within = sorted.filter((n) => n.meters <= radius);
-  return (within.length >= min ? within : sorted.slice(0, min)).map(
-    ({ point, meters }) => ({
-      id: point.uniqueName,
-      name: point.nameEN,
-      category: categoryKey(point),
-      right: meters < 1 ? "same addr." : formatDistance(meters),
-    }),
-  );
+  const kept =
+    within.length >= min ? within.slice(0, max) : sorted.slice(0, min);
+  return kept.map(({ point, meters }) => ({
+    id: point.uniqueName,
+    name: point.nameEN,
+    category: categoryKey(point),
+    right: meters < 1 ? "same addr." : formatDistance(meters),
+  }));
 }
 
 // TODO remove: demo-only infobox content for Afghanistan until the client

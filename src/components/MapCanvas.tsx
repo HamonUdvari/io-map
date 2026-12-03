@@ -19,8 +19,15 @@ import {
 import { tonedTileHref } from "../lib/tile-tone.js";
 import { createGenevaMap, basemapForYear } from "../../docs/lib/geneva-map.js";
 import { attachMarkers } from "../lib/markers.js";
+import { BOUNDS_PARAMS, viewLimitsFor, startView } from "../lib/map-bounds.js";
+import { DRAWER_PANEL_QUERY, sheetRestHeight } from "./Drawer";
 import editions from "../../docs/data/zeitreise-editions.json";
 import layersData from "../../docs/data/swisstopo-layers.json";
+
+// Less free map than this, in px, counts as covered by the interface.
+const MIN_FREE = 40;
+// ms: the detent transition of the sheet (duration-300 on .drawer in global.css)
+const SHEET_MS = 300;
 
 // The single d3 seam: mounts the imperative map factory once and never lets Preact
 // touch anything below map.node. State flows in through the signals only —
@@ -48,24 +55,156 @@ export default function MapCanvas({
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const hostEl = host.current!;
     // 1:1 rendering: the viewBox matches the host's pixel size, so raster
     // tiles are fetched for the true extent (no CSS upscaling blur) and the
     // marker/text sizes mean real screen px, like in the notebooks.
     const hostSize = () => {
-      const r = host.current!.getBoundingClientRect();
+      const r = hostEl.getBoundingClientRect();
       return {
         width: Math.round(r.width) || 928,
         height: Math.round(r.height) || 500,
       };
     };
+    // The map area that the interface does not cover, as [x0, y0, x1, y1] in
+    // canvas px. It is below the nav rows. On desktop it is right of the
+    // drawer panel. On mobile it is above the sheet, and `sheet` says where
+    // the sheet counts:
+    // - "live": where it is now (camera targets, the count of visible points);
+    // - "rest": at the detent it is at, from fixed sizes. This area changes
+    //   when the sheet comes to rest at another detent. It does not change
+    //   while the sheet moves, or when its header grows;
+    // - "closed": at the closed detent. This is the largest area.
+    // null when less than MIN_FREE px stay free.
+    const freeRect = (
+      sheet: "live" | "rest" | "closed" = "live",
+    ): number[] | null => {
+      const r = hostEl.getBoundingClientRect();
+      let { left, top, right, bottom } = r;
+      const nav = document.querySelector(".nav");
+      if (nav) top = Math.max(top, nav.getBoundingClientRect().bottom);
+      const drawerEl = document.querySelector<HTMLElement>(".drawer");
+      if (drawerEl) {
+        const d = drawerEl.getBoundingClientRect();
+        if (matchMedia(DRAWER_PANEL_QUERY).matches)
+          left = Math.max(left, d.right);
+        else if (sheet === "live") bottom = Math.min(bottom, d.top);
+        else {
+          // the sheet stands on the bottom edge of its layout box (its
+          // translate moves it down from there)
+          const box = drawerEl.offsetParent?.getBoundingClientRect();
+          const layoutBottom =
+            (box?.top ?? 0) + drawerEl.offsetTop + drawerEl.offsetHeight;
+          const shown = sheetRestHeight(
+            drawerEl,
+            sheet === "closed" ? "closed" : undefined,
+          );
+          bottom = Math.min(bottom, layoutBottom - shown);
+        }
+      }
+      if (right - left < MIN_FREE || bottom - top < MIN_FREE) return null;
+      return [left - r.left, top - r.top, right - r.left, bottom - r.top];
+    };
     // the tone bakes into each tile at load (tile-tone.js) — CSS/SVG filters
     // on SVG elements are no-ops in WebKit, see the notes in global.css
-    const map = createGenevaMap({ ...hostSize(), tileHref: tonedTileHref });
-    host.current!.append(map.node);
+    const map = createGenevaMap({
+      ...hostSize(),
+      tileHref: tonedTileHref,
+      baseZoom: BOUNDS_PARAMS.baseZoom,
+    });
+    hostEl.append(map.node);
     map.node.style.height = "100%"; // factory wrapper div must fill .map so the svg's 100% resolves
     map.svg
       .attr("preserveAspectRatio", "xMidYMid slice") // inert at 1:1; covers sub-px rounding
       .style("height", "100%");
+    // The view limits and the start view (map-bounds.js). The limits apply to
+    // the visible part of the map. On mobile that is the part above the sheet
+    // at rest: the limits do not follow the sheet while it moves.
+    // - The zoom-out stop and the scroll area come from the largest visible
+    //   part (the sheet closed). They thus do not change with the sheet.
+    // - The scroll area must cover the part above the sheet at its detent.
+    //   With the sheet half open, each point can thus come above the sheet.
+    // The nav and the drawer mount after the map and change the visible part.
+    // Until the first input, each change thus sets the start view again. The
+    // start view centres on the points of the first year, above the sheet.
+    const firstPoints = filteredPoints(year.peek(), [], "");
+    let touched = false;
+    let applied = "";
+    const visibleParts = () => {
+      const { width, height } = hostSize();
+      const stopRect = freeRect("closed") ?? [0, 0, width, height];
+      const viewRect = freeRect("rest") ?? stopRect;
+      const key = [width, height, ...stopRect, ...viewRect]
+        .map(Math.round)
+        .join();
+      return { width, height, stopRect, viewRect, key };
+    };
+    const applyLimits = () => {
+      const { width, height, stopRect, viewRect, key } = visibleParts();
+      if (key === applied) return;
+      applied = key;
+      const limits = viewLimitsFor(
+        stopRect[2] - stopRect[0],
+        stopRect[3] - stopRect[1],
+      );
+      const view = touched ? null : startView(limits.minZoom, firstPoints);
+      map.resize(width, height, { ...limits, viewRect, view });
+    };
+    applyLimits();
+    // The sheet came to rest at another detent: the visible part changed, the
+    // canvas did not. The map stays where it is. It moves only when the new
+    // part shows past the scroll area (the sheet closes while the map is at
+    // its south limit). It then follows the sheet, at the pace of the sheet.
+    const followSheet = () => {
+      const { viewRect, key } = visibleParts();
+      if (key === applied) return;
+      applied = key;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      map.setViewRect(viewRect, { duration: still ? 0 : SHEET_MS });
+    };
+    const onPointer = () => {
+      touched = true;
+    };
+    // The zoom ignores a pinch or Ctrl + wheel step that it cannot do (at the
+    // stop). The browser would then zoom the whole page.
+    const onWheel = (event: WheelEvent) => {
+      touched = true;
+      if (event.ctrlKey) event.preventDefault();
+    };
+    hostEl.addEventListener("pointerdown", onPointer, { capture: true });
+    hostEl.addEventListener("wheel", onWheel, {
+      capture: true,
+      passive: false,
+    });
+    // Follow the host size (window, dvh changes, orientation), the nav and
+    // the drawer. Before the first input, the limits apply at once, before
+    // the paint, so the start view does not jump. After it, they wait for the
+    // end of the gesture, so a live drag-resize does not refetch tiles on
+    // each frame.
+    let pending: ReturnType<typeof setTimeout>;
+    const ro = new ResizeObserver(() => {
+      clearTimeout(pending);
+      if (touched) pending = setTimeout(applyLimits, 150);
+      else applyLimits();
+    });
+    ro.observe(hostEl);
+    const watchDrawer = () => {
+      const drawerEl = document.querySelector(".drawer");
+      if (drawerEl) ro.observe(drawerEl);
+      return drawerEl != null;
+    };
+    const drawerWait = new MutationObserver(
+      () => watchDrawer() && drawerWait.disconnect(),
+    );
+    const navEl = document.querySelector(".nav");
+    if (navEl) {
+      ro.observe(navEl);
+      if (!watchDrawer())
+        drawerWait.observe(navEl.parentElement!, {
+          childList: true,
+          subtree: true,
+        });
+    }
     // Edition stepper — the time-scrub pattern Leaflet.TimeDimension and the
     // Esri time slider use: swap only when the incoming step is READY, hold
     // the last complete edition meanwhile, and drop intermediate steps like
@@ -119,12 +258,16 @@ export default function MapCanvas({
       const cmd = zoomCommand.value;
       if (cmd == null) return;
       zoomCommand.value = null;
+      touched = true;
       if (cmd.action === "in") map.zoomBy(2);
       if (cmd.action === "out") map.zoomBy(0.5);
+      // camera targets are framed in the map area the UI leaves free, so a
+      // centred organisation or a fitted set never lands under the drawer
+      const rect = freeRect() ?? undefined;
       if (cmd.action === "center") {
         // 2x the fit/show-all pace: centering is a small hop, not a journey
         map.flyTo(
-          { center: cmd.center, zoom: map.zoomLevel() },
+          { center: cmd.center, zoom: map.zoomLevel(), rect },
           { duration: 400 },
         );
       }
@@ -143,11 +286,15 @@ export default function MapCanvas({
         // of a division-by-zero transform
         if (e - w < 5e-4 && n - s < 5e-4) {
           map.flyTo(
-            { center: [(w + e) / 2, (s + n) / 2], zoom: 17 },
+            { center: [(w + e) / 2, (s + n) / 2], zoom: 17, rect },
             { duration: 800 },
           );
         } else {
-          map.flyTo({ bbox: [w, s, e, n] }, { duration: 800 });
+          // a whole zoom level, so the fitted view is sharp
+          map.flyTo(
+            { bbox: [w, s, e, n], rect, wholeLevel: true },
+            { duration: 800 },
+          );
         }
       }
     });
@@ -158,19 +305,10 @@ export default function MapCanvas({
     // actually visible, not hidden under the UI.
     let bboxPending: ReturnType<typeof setTimeout>;
     const publishVisibleBbox = () => {
-      const r = (map.svg.node() as SVGSVGElement).getBoundingClientRect();
-      let { left, top, right, bottom } = r;
-      const nav = document.querySelector(".nav");
-      if (nav) top = Math.max(top, nav.getBoundingClientRect().bottom);
-      const drawerEl = document.querySelector(".drawer");
-      if (drawerEl) {
-        const d = drawerEl.getBoundingClientRect();
-        if (d.width < r.width * 0.9) left = Math.max(left, d.right);
-        else bottom = Math.min(bottom, d.top);
-      }
-      if (right - left < 40 || bottom - top < 40) return; // fully covered
-      const [w, n] = map.invert([left - r.left, top - r.top]);
-      const [e, s] = map.invert([right - r.left, bottom - r.top]);
+      const rect = freeRect();
+      if (rect == null) return; // fully covered
+      const [w, n] = map.invert([rect[0], rect[1]]);
+      const [e, s] = map.invert([rect[2], rect[3]]);
       bbox.value = [w, s, e, n];
     };
     const queueBboxPublish = () => {
@@ -186,6 +324,7 @@ export default function MapCanvas({
     const drawerObserver = new MutationObserver((records) => {
       if (!records.some((m) => (m.target as Element).matches(".drawer")))
         return;
+      followSheet();
       clearTimeout(detentPending);
       detentPending = setTimeout(publishVisibleBbox, 400);
     });
@@ -209,19 +348,11 @@ export default function MapCanvas({
         PRELOAD_PARAMS.idleDelay,
       );
     });
-    // follow host resizes (window, dvh changes, orientation), debounced to the
-    // gesture end so a live drag-resize doesn't refetch tiles per frame
-    let pending: ReturnType<typeof setTimeout>;
-    const ro = new ResizeObserver(() => {
-      clearTimeout(pending);
-      pending = setTimeout(() => {
-        const { width, height } = hostSize();
-        map.resize(width, height);
-      }, 150);
-    });
-    ro.observe(host.current!);
     return () => {
       ro.disconnect();
+      drawerWait.disconnect();
+      hostEl.removeEventListener("pointerdown", onPointer, { capture: true });
+      hostEl.removeEventListener("wheel", onWheel, { capture: true });
       drawerObserver.disconnect();
       clearTimeout(pending);
       clearTimeout(stepTimer);
