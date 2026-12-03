@@ -56,6 +56,11 @@
   --page-py-tablet: calc(var(--spacing) * 2); /* 8px */
   --page-py-desktop: calc(var(--spacing) * 2); /* 8px */
 
+  /* The width of the drawer panel on desktop. The first column of the
+     navigation has the same width, so the timeline and the chips are above
+     the map and never above the panel. */
+  --panel-width: 24.3125rem; /* 389px */
+
   --color-primary: var(--color-io-neutral-50);
   --color-onprimary: var(--color-io-neutral-950);
 }
@@ -159,8 +164,12 @@
   }
 
   /* Base/tablet: buttons row (pushed apart), timeline, filters. Desktop: one row —
-     title | space | timeline · filters | space | lang. Tracks are auto so the
-     buttons stay in charge of their own size; items-start stops vertical stretch. */
+     title | timeline · filters | lang. The first column is as wide as the
+     drawer panel below it, so the title is above the panel, and the timeline
+     and the filters (one group, .nav-controls) are centred above the map.
+     When the group does not fit on one line, the filters go under the
+     timeline: right of the panel, never above it. items-start stops vertical
+     stretch. */
   .nav {
     /* the page overlay is pointer-events-none so the map stays interactive —
        re-enable events on the nav ITEMS only (not this grid box: its empty
@@ -178,8 +187,8 @@
       "filters filters";
 
     @variant desktop {
-      @apply grid-cols-[auto_1fr_auto_auto_1fr_auto];
-      grid-template-areas: "title . timeline filters . lang";
+      @apply grid-cols-[calc(var(--panel-width)+var(--page-px))_1fr_auto];
+      grid-template-areas: "title controls lang";
     }
 
     /* buttons hug their content — grid items otherwise stretch to the track,
@@ -187,6 +196,24 @@
     .nav-title {
       @apply pointer-events-auto ml-(--page-px) justify-self-start;
       grid-area: title;
+    }
+
+    /* The timeline and the filters. Base/tablet: no box, so the two are rows
+       of the grid. Desktop: a centred flex row that wraps. The filters are one
+       item that does not fit beside the timeline on a narrower window: the
+       browser then moves all of them to a second, centred line. No breakpoint:
+       the content decides (the labels will change with the CMS and in French).
+       The box is one line high (h-10, the height of the timeline): the second
+       line hangs below the navigation, beside the panel, so the panel keeps
+       its place. px-2 keeps the distance to the panel and to the language
+       button. */
+    .nav-controls {
+      @apply contents;
+
+      @variant desktop {
+        @apply flex h-10 min-w-0 flex-wrap content-start items-start justify-center gap-2 px-2;
+        grid-area: controls;
+      }
     }
 
     .nav-timeline {
@@ -268,8 +295,11 @@
        rhythm. Desktop places the filters mid-row — no bleed, no padding. */
     @apply px-(--page-px);
 
+    /* desktop: no scroll and no bleed. The row is beside the timeline, or
+       under it as a whole (see .nav-controls). When one line is too narrow
+       for all chips (long labels), the chips wrap, centred */
     @variant desktop {
-      @apply px-0;
+      @apply flex-wrap justify-center overflow-visible px-0;
     }
 
     .category-filter-item {
@@ -349,7 +379,7 @@
        + max-h: short content hugs, long content fills and scrolls (mobile
        keeps the stretched height — the detent math needs it) */
     @variant desktop {
-      @apply w-full max-w-[24.3125rem] justify-self-start; /* 389px */
+      @apply w-full max-w-(--panel-width) justify-self-start;
       @apply max-h-full self-start;
       @apply mb-(--page-py) ml-(--page-px);
       @apply rounded-io-panel;
