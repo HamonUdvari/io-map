@@ -492,6 +492,7 @@ export function attachMarkers(
     map.svg.on("click.select", null);
     map.svg.on("pointerover.tip", null);
     map.svg.on("pointerdown.assist", null);
+    map.svg.on("pointermove.assist", null);
     map.svg.on("pointerup.assist", null);
     map.svg.on("pointercancel.assist", null);
   };
