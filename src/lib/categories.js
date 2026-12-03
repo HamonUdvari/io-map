@@ -15,12 +15,13 @@ export const CATEGORY_KEYS = {
 // every category key, in display order — iterate this instead of listing keys
 export const CATEGORY_ORDER = ["pr", "ngo", "io", "special"];
 
-// The label of each category: the category values of the dataset, letter for
-// letter. The data is the reference for spelling.
+// The label of each category. The first three are the category values of the
+// dataset, letter for letter: the data is the reference for spelling. The
+// fourth is "Special Category" in the data; its label is a choice of the team.
 /** @type {Record<string, string>} */
 export const CATEGORY_LABELS = {
   pr: "Permanent Representation",
   ngo: "Non-governmental Organisation",
   io: "International Organisation",
-  special: "Special Category",
+  special: "Graduate Institute",
 };

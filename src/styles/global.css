@@ -36,10 +36,12 @@
   --color-io-pr-500: #fdc086; /* Permanent Representations */
   --color-io-ngo-500: #7fc97f; /* Non-governmental Organisations */
   --color-io-io-500: #beaed4; /* International Organisations */
-  /* TODO(design): placeholder for the fourth category (the Graduate Institute
-     and its predecessors) — the next colour of the same ColorBrewer "Accent"
-     palette the three above come from. The partners ask for a distinct colour. */
-  --color-io-special-500: #ffff99;
+  /* The fourth category (the Graduate Institute and its predecessors; Figma:
+     special). All four colours are from the d3 scheme "Accent". The magenta is
+     the one free colour of the set that shows as a dot on white and keeps
+     neutral-950 text readable on a tinted drawer. The colours become
+     parameters of the CMS (issue #53). */
+  --color-io-special-500: #f0027f;
 
   --radius-io-panel: 0.75rem; /* 12px — infobox/panel corners */
   --radius-io-pill: 1.5rem; /* 24px — nav pills, search, buttons */
