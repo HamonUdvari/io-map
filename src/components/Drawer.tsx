@@ -20,16 +20,18 @@ const useMediaQuery = (query: string) => {
   return match.value;
 };
 
-// Non-modal bottom sheet with three detents (Figma "Table - Popover"):
+// Non-modal bottom sheet with three detents (Figma "Drawer", layout=sheet):
 // closed = header peek, half = header + a few table rows (the default, so
 // mobile shows what is inside), open = fills the grid row. Container only —
 // header and children are slots, contents stay uncoupled.
 //
 // From the desktop breakpoint it is a static panel instead (Figma 47-10512):
-// always expanded, no drag, no arrow, never inert. This is a deliberate JS
-// branch — inert, the pointer handlers, and the arrow are DOM concerns CSS
-// cannot switch, and a resize across the breakpoint must self-heal (a sheet
-// left collapsed at tablet width would otherwise stay inert when widened).
+// always expanded, no drag, no grabber, never inert. This is a deliberate JS
+// branch — inert and the pointer handlers are DOM concerns CSS cannot switch,
+// and a resize across the breakpoint must self-heal (a sheet left collapsed
+// at tablet width would otherwise stay inert when widened). What CSS can
+// switch, CSS switches: the grabber is always in the markup, and CSS hides
+// it on the desktop panel.
 //
 // Mechanics: the grid places the END state (expanded); .drawer positions the
 // detents with translate-y (the CSS translate property — Tailwind v4
@@ -37,8 +39,9 @@ const useMediaQuery = (query: string) => {
 // transform). Dragging the header first freezes the sheet at its current
 // visual offset (it may be mid-transition), then follows the pointer with the
 // transition off (data-dragging); release hands back to CSS, which animates
-// to the nearest detent. The arrow button and a plain tap on the header jump
-// between the extremes (closed <-> open), never the middle detent.
+// to the nearest detent. The grabber button (keyboard, screen readers) and a
+// plain tap on the header jump between the extremes (closed <-> open), never
+// the middle detent.
 //
 // Card gestures (the map-app convention the partners asked for):
 // - a quick flick moves one detent in its direction, however short;
@@ -64,8 +67,8 @@ export default function Drawer({
   /** controlled detent; omit and the drawer manages its own */
   state?: DrawerState;
   onStateChange?: (state: DrawerState) => void;
-  /** renders a close (×) button: alone on desktop (the static panel has no
-      detents to collapse to), next to the arrow on mobile */
+  /** renders a close (×) button at the end of the header row, on all
+      layouts (Figma "Drawer/Close") */
   onClose?: () => void;
   /** left side of the header row (title, counts, …) */
   header?: ComponentChildren;
@@ -76,6 +79,7 @@ export default function Drawer({
   const headerEl = useRef<HTMLDivElement>(null);
   const contentEl = useRef<HTMLDivElement>(null);
   const contentId = useId();
+  const titleId = useId();
 
   // the collapsed peek always shows the WHOLE header: measure it and write
   // --drawer-peek on the drawer — the CSS translate calc and the drag stops
@@ -207,8 +211,11 @@ export default function Drawer({
     // no isPrimary guard: a finger resting elsewhere (holding the phone, on
     // the map) must not turn the header dead; drag.current serializes drags
     if (e.button !== 0 || drag.current) return;
-    // the arrow button keeps its native click — capturing would retarget it
-    if ((e.target as Element).closest("button")) return;
+    // controls keep their native click — capturing would retarget it. Today
+    // that is the close button; the header slot can hold other controls
+    // (the grabber lets pointers through, so it never is the target)
+    if ((e.target as Element).closest("button, a, input, select, textarea"))
+      return;
     e.preventDefault(); // no text selection while dragging
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     begin(e.pointerId, e.clientY);
@@ -307,53 +314,53 @@ export default function Drawer({
         onPointerCancel={isStatic ? undefined : onPointerCancel}
         onLostPointerCapture={isStatic ? undefined : onPointerCancel}
       >
-        {header}
-        {!isStatic && (
-          <button
-            type="button"
-            class="drawer-arrow"
-            aria-expanded={state !== "closed"}
-            aria-controls={contentId}
-            aria-label={state === "open" ? "Collapse" : "Expand"}
-            onClick={() => set(state === "open" ? "closed" : "open")}
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden="true"
+        {/* grabber (Figma "Drawer/Grabber"): the first item of the header,
+            in the layout flow. It shows that the sheet can move. For the
+            keyboard and for screen readers it is the button that opens and
+            closes the sheet; pointers pass through it (CSS), so a drag can
+            start on it. CSS hides it on the desktop panel.
+            Its name is the visible title, and aria-expanded gives the state:
+            a name that changes with the state ("Expand" / "Collapse") says
+            the state twice, and at the half detent it said "Expand,
+            expanded". aria-label is the name when the header slot is empty */}
+        <button
+          type="button"
+          class="drawer-grabber"
+          aria-expanded={state !== "closed"}
+          aria-controls={contentId}
+          aria-labelledby={titleId}
+          aria-label="Panel"
+          onClick={() => set(state === "open" ? "closed" : "open")}
+        />
+        <div class="drawer-header-row">
+          {/* the title (Figma "Drawer header title"): the header slot, and
+              the name of the grabber button */}
+          <div class="drawer-header-title" id={titleId}>
+            {header}
+          </div>
+          {onClose != null && (
+            <button
+              type="button"
+              class="drawer-close"
+              aria-label="Close"
+              onClick={onClose}
             >
-              <path
-                d="M8 14V2M3 7l5-5 5 5"
-                stroke="currentColor"
-                stroke-width="1.5"
-              />
-            </svg>
-          </button>
-        )}
-        {onClose != null && (
-          <button
-            type="button"
-            class="drawer-arrow drawer-close"
-            aria-label="Close"
-            onClick={onClose}
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M3 3l10 10M13 3L3 13"
-                stroke="currentColor"
-                stroke-width="1.5"
-              />
-            </svg>
-          </button>
-        )}
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 3l10 10M13 3L3 13"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+              </svg>
+            </button>
+          )}
+        </div>
       </div>
 
       <div

@@ -309,7 +309,7 @@
     }
   }
 
-  /* Organisations drawer (Figma Table-Popover): non-modal bottom sheet, three
+  /* The drawer (Figma "Drawer"): non-modal bottom sheet, three
      detents — closed (header peek), half (header + ~5 table rows, the default
      so mobile shows what is inside), open. The grid places the END state
      (expanded, filling the row under the nav); the other detents slide down
@@ -359,41 +359,73 @@
     }
 
     .drawer-header {
-      /* min-h fixed (the peek VAR now follows the measured header height —
-         set inline by Drawer — so it must not feed back into this) */
-      @apply flex min-h-12 shrink-0 items-center justify-between gap-2 pl-4;
+      /* a column: the grabber, then the title row. min-h fixed (the peek VAR
+         now follows the measured header height — set inline by Drawer — so
+         it must not feed back into this) */
+      @apply flex min-h-12 shrink-0 flex-col;
       @apply text-io-base font-bold;
       @apply cursor-grab touch-none select-none active:cursor-grabbing;
 
-      /* desktop: nothing to grab; the close cross sits flush like the
-         mobile arrow (no extra right padding) */
+      /* desktop: nothing to grab */
       @variant desktop {
         @apply cursor-auto active:cursor-auto;
       }
     }
 
-    .drawer-arrow {
-      /* fixed 48px box, pinned to the TOP of a wrapped title (its icon
-         centers on the first line) */
-      @apply grid size-12 shrink-0 cursor-pointer place-items-center self-start;
+    /* Grabber (Figma "Drawer/Grabber"): the short bar at the top of the
+       bottom sheet, the first item of the header, in the layout flow. It
+       shows that the sheet can move. For the keyboard and for screen readers
+       it is the button that opens and closes the sheet. Pointers pass
+       through it to the header, so a drag can start on it and a tap opens or
+       closes the sheet. */
+    .drawer-grabber {
+      @apply pointer-events-none mt-2 h-1 w-12 shrink-0 self-center;
+      @apply rounded-full bg-io-neutral-950;
 
-      svg {
-        /* quick flip on state change (transition-transform covers rotate in v4) */
-        @apply transition-transform duration-200 ease-out motion-reduce:transition-none;
+      &:focus-visible {
+        @apply outline-offset-4;
+      }
+
+      /* forced colours (high contrast): the browser replaces the background,
+         and the bar is only a background. A system colour stays */
+      @variant forced-colors {
+        @apply bg-[ButtonText];
+      }
+
+      /* desktop: a static panel, no grabber */
+      @variant desktop {
+        @apply hidden;
       }
     }
 
-    &[data-state="open"] .drawer-arrow svg {
-      @apply rotate-180;
+    /* the title row, under the grabber. It centers itself in the free space
+       of the header (auto margins): the header has a minimum height */
+    .drawer-header-row {
+      @apply my-auto flex items-center gap-2 px-4;
+
+      /* with the close cross: the cross is a 48px wide box that sits flush
+         with the edge */
+      &:has(.drawer-close) {
+        @apply pr-0;
+      }
     }
 
-    /* the close cross (mobile: beside the arrow; desktop: alone) */
-    .drawer-close {
-      /* mobile: the arrow already gives the 48px edge box — the cross tucks in */
-      @apply -ml-2;
+    /* the title (Figma "Drawer header title"): the header slot. It takes the
+       free width of the row, so the cross stays at the end */
+    .drawer-header-title {
+      @apply min-w-0 grow;
+    }
 
-      @variant desktop {
-        @apply ml-0;
+    /* the close cross (Figma "Drawer/Close"): at the end of the title row,
+       on all layouts. As tall as a one-line title (40px) and pinned to the
+       TOP of a wrapped title, so its icon centers on the first line */
+    .drawer-close {
+      @apply grid h-10 w-12 shrink-0 cursor-pointer place-items-center self-start;
+
+      /* the cross is flush with the edge of the drawer, which clips: draw
+         the focus ring inside the box */
+      &:focus-visible {
+        @apply -outline-offset-4;
       }
     }
 
