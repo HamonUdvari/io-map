@@ -32,6 +32,7 @@ const TINTS: Record<string, string> = {
   pr: "drawer-tinted-pr",
   ngo: "drawer-tinted-ngo",
   io: "drawer-tinted-io",
+  special: "drawer-tinted-special",
 };
 
 // Island: the organisations drawer. Two modes on one Drawer:
@@ -129,7 +130,6 @@ export default function Organisations({
           groups={eventGroups(info.history)}
           nearest={nearestTo(info.id, year.value, {
             cats: categories.value,
-            query: query.value,
           })}
           absentYear={active ? null : year.value}
           onSelectNearest={selectRow}
