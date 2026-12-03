@@ -82,7 +82,17 @@ export default function MapCanvas({
       const r = hostEl.getBoundingClientRect();
       let { left, top, right, bottom } = r;
       const nav = document.querySelector(".nav");
-      if (nav) top = Math.max(top, nav.getBoundingClientRect().bottom);
+      if (nav) {
+        top = Math.max(top, nav.getBoundingClientRect().bottom);
+        // desktop: the filter chips can hang below the navigation box, when
+        // they are under the timeline. The free area then starts below them
+        // (with the bottom padding of the navigation, as below the box)
+        const chips = nav.querySelector(".nav-filters");
+        if (chips) {
+          const pad = parseFloat(getComputedStyle(nav).paddingBottom) || 0;
+          top = Math.max(top, chips.getBoundingClientRect().bottom + pad);
+        }
+      }
       const drawerEl = document.querySelector<HTMLElement>(".drawer");
       if (drawerEl) {
         const d = drawerEl.getBoundingClientRect();

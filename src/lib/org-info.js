@@ -3,6 +3,7 @@
 // the docs/infobox-content.html notebook: the "no"-aware content gate, the
 // display-address-or-OSM fallback, and latest-row-at-year selection.
 import { rows, pointsIn, filteredPoints, categoryKey } from "./orgs.js";
+import { CATEGORY_LABELS } from "./categories.js";
 import { haversineMeters, formatDistance } from "../../docs/lib/io-data.js";
 
 // literal "no" is the sheet's explicit none placeholder
@@ -55,7 +56,9 @@ export function orgInfo(id, year) {
     id,
     name: row.nameEN, // the name carried in the described year
     nameFR: hasContent(row.nameFR) ? row.nameFR : null,
-    category: row.filterCategory,
+    // the label of the category, as on the filter chip; a value without a
+    // category shows as it is in the data
+    category: CATEGORY_LABELS[categoryKey(row)] ?? row.filterCategory,
     key: categoryKey(row),
     prefix: PREFIXES[row.filterCategory] ?? null,
     region: hasContent(row.filterRegion) ? row.filterRegion : null,
