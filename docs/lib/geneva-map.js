@@ -403,6 +403,18 @@ export function createGenevaMap({
             .scale(current.k);
       svg.call(zoomBehavior.transform, clamp(t));
     },
+    // The visible part changed and the canvas did not (a panel or a sheet over
+    // the map moved). The map stays where it is. It moves only as far as the
+    // limits need for the new part, in `duration` ms.
+    /** @param {number[] | null} rect @param {{duration?: number}} [options] */
+    setViewRect(rect, {duration = 0} = {}) {
+      viewRect = rect ?? null;
+      zoomBehavior.extent(viewExtent());
+      const t = clamp(current);
+      if (t.x === current.x && t.y === current.y && t.k === current.k) return;
+      if (duration > 0) svg.transition().duration(duration).call(zoomBehavior.transform, t);
+      else svg.call(zoomBehavior.transform, t);
+    },
     setOverlay(drawFn) {
       overlayDraw = drawFn;
       overlayDraw(overlay, helpers());

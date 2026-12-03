@@ -20,12 +20,14 @@ import { tonedTileHref } from "../lib/tile-tone.js";
 import { createGenevaMap, basemapForYear } from "../../docs/lib/geneva-map.js";
 import { attachMarkers } from "../lib/markers.js";
 import { BOUNDS_PARAMS, viewLimitsFor, startView } from "../lib/map-bounds.js";
-import { DRAWER_PANEL_QUERY } from "./Drawer";
+import { DRAWER_PANEL_QUERY, sheetRestHeight } from "./Drawer";
 import editions from "../../docs/data/zeitreise-editions.json";
 import layersData from "../../docs/data/swisstopo-layers.json";
 
 // Less free map than this, in px, counts as covered by the interface.
 const MIN_FREE = 40;
+// ms: the detent transition of the sheet (duration-300 on .drawer in global.css)
+const SHEET_MS = 300;
 
 // The single d3 seam: mounts the imperative map factory once and never lets Preact
 // touch anything below map.node. State flows in through the signals only —
@@ -66,20 +68,39 @@ export default function MapCanvas({
     };
     // The map area that the interface does not cover, as [x0, y0, x1, y1] in
     // canvas px. It is below the nav rows. On desktop it is right of the
-    // drawer panel. On mobile it is above the sheet.
+    // drawer panel. On mobile it is above the sheet, and `sheet` says where
+    // the sheet counts:
+    // - "live": where it is now (camera targets, the count of visible points);
+    // - "rest": at the detent it is at, from fixed sizes. This area changes
+    //   when the sheet comes to rest at another detent. It does not change
+    //   while the sheet moves, or when its header grows;
+    // - "closed": at the closed detent. This is the largest area.
     // null when less than MIN_FREE px stay free.
-    // `ignoreSheet` gives an area that does not change while the sheet moves.
-    const freeRect = (ignoreSheet = false): number[] | null => {
+    const freeRect = (
+      sheet: "live" | "rest" | "closed" = "live",
+    ): number[] | null => {
       const r = hostEl.getBoundingClientRect();
       let { left, top, right, bottom } = r;
       const nav = document.querySelector(".nav");
       if (nav) top = Math.max(top, nav.getBoundingClientRect().bottom);
-      const drawerEl = document.querySelector(".drawer");
+      const drawerEl = document.querySelector<HTMLElement>(".drawer");
       if (drawerEl) {
         const d = drawerEl.getBoundingClientRect();
         if (matchMedia(DRAWER_PANEL_QUERY).matches)
           left = Math.max(left, d.right);
-        else if (!ignoreSheet) bottom = Math.min(bottom, d.top);
+        else if (sheet === "live") bottom = Math.min(bottom, d.top);
+        else {
+          // the sheet stands on the bottom edge of its layout box (its
+          // translate moves it down from there)
+          const box = drawerEl.offsetParent?.getBoundingClientRect();
+          const layoutBottom =
+            (box?.top ?? 0) + drawerEl.offsetTop + drawerEl.offsetHeight;
+          const shown = sheetRestHeight(
+            drawerEl,
+            sheet === "closed" ? "closed" : undefined,
+          );
+          bottom = Math.min(bottom, layoutBottom - shown);
+        }
       }
       if (right - left < MIN_FREE || bottom - top < MIN_FREE) return null;
       return [left - r.left, top - r.top, right - r.left, bottom - r.top];
@@ -97,34 +118,50 @@ export default function MapCanvas({
       .attr("preserveAspectRatio", "xMidYMid slice") // inert at 1:1; covers sub-px rounding
       .style("height", "100%");
     // The view limits and the start view (map-bounds.js). The limits apply to
-    // the visible part of the map. The sheet does not count there: limits
-    // that followed it would move the map with it.
+    // the visible part of the map. On mobile that is the part above the sheet
+    // at rest: the limits do not follow the sheet while it moves.
+    // - The zoom-out stop and the scroll area come from the largest visible
+    //   part (the sheet closed). They thus do not change with the sheet.
+    // - The scroll area must cover the part above the sheet at its detent.
+    //   With the sheet half open, each point can thus come above the sheet.
     // The nav and the drawer mount after the map and change the visible part.
     // Until the first input, each change thus sets the start view again. The
     // start view centres on the points of the first year, above the sheet.
     const firstPoints = filteredPoints(year.peek(), [], "");
     let touched = false;
     let applied = "";
-    const applyLimits = () => {
+    const visibleParts = () => {
       const { width, height } = hostSize();
-      const viewRect = freeRect(true) ?? [0, 0, width, height];
-      const startRect = touched ? null : (freeRect() ?? viewRect);
-      const key = [width, height, ...viewRect, ...(startRect ?? [])]
+      const stopRect = freeRect("closed") ?? [0, 0, width, height];
+      const viewRect = freeRect("rest") ?? stopRect;
+      const key = [width, height, ...stopRect, ...viewRect]
         .map(Math.round)
         .join();
+      return { width, height, stopRect, viewRect, key };
+    };
+    const applyLimits = () => {
+      const { width, height, stopRect, viewRect, key } = visibleParts();
       if (key === applied) return;
       applied = key;
       const limits = viewLimitsFor(
-        viewRect[2] - viewRect[0],
-        viewRect[3] - viewRect[1],
+        stopRect[2] - stopRect[0],
+        stopRect[3] - stopRect[1],
       );
-      const view = startRect && {
-        ...startView(limits.minZoom, firstPoints),
-        rect: startRect,
-      };
+      const view = touched ? null : startView(limits.minZoom, firstPoints);
       map.resize(width, height, { ...limits, viewRect, view });
     };
     applyLimits();
+    // The sheet came to rest at another detent: the visible part changed, the
+    // canvas did not. The map stays where it is. It moves only when the new
+    // part shows past the scroll area (the sheet closes while the map is at
+    // its south limit). It then follows the sheet, at the pace of the sheet.
+    const followSheet = () => {
+      const { viewRect, key } = visibleParts();
+      if (key === applied) return;
+      applied = key;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      map.setViewRect(viewRect, { duration: still ? 0 : SHEET_MS });
+    };
     const onPointer = () => {
       touched = true;
     };
@@ -287,6 +324,7 @@ export default function MapCanvas({
     const drawerObserver = new MutationObserver((records) => {
       if (!records.some((m) => (m.target as Element).matches(".drawer")))
         return;
+      followSheet();
       clearTimeout(detentPending);
       detentPending = setTimeout(publishVisibleBbox, 400);
     });
