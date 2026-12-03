@@ -2,11 +2,13 @@ import clsx from "clsx";
 
 export type Category = { id: string; label: string };
 
-// The three organisation categories (Figma "CategorySlider" labels).
+// The three organisation categories (Figma "CategoryFilter"). The labels are
+// the category values of the dataset (column `filterOrgCategory`), letter for
+// letter: the data is the reference for spelling.
 export const CATEGORIES: Category[] = [
   { id: "pr", label: "Permanent Representation" },
-  { id: "ngo", label: "Non Governmental Organization" },
-  { id: "io", label: "International Organization" },
+  { id: "ngo", label: "Non-governmental Organisation" },
+  { id: "io", label: "International Organisation" },
 ];
 
 // Marker-type filter: native checkboxes (kept accessible via sr-only) inside
