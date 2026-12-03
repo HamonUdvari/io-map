@@ -103,9 +103,11 @@ export function orgInfo(id, year) {
   };
 }
 
-// Where the organisation stands in the viewed year — the infobox's status
-// line ("show if currently closed or not"). `kind` is for styling, `label`
-// the sentence. Follows the map's presence rule (orgs.js orgStateIn).
+// Where the organisation stands in the viewed year: the "Status" row of the
+// infobox ("show if currently closed or not"). `kind` is for styling, `label`
+// the text. The text does not name the viewed year: the row "Year" does. A
+// year in the text is a year of the timeline, and the infobox links it.
+// Follows the map's presence rule (orgs.js orgStateIn).
 // TODO(design): wording.
 /**
  * @param {string} id uniqueName
@@ -128,15 +130,15 @@ export function orgStatus(id, year) {
       ...base,
       kind: located ? "present" : "present-no-address",
       label: located
-        ? `Present in Geneva in ${year}`
-        : `Present in Geneva in ${year} — address not known`,
+        ? "Present in Geneva"
+        : "Present in Geneva, address not known",
     };
   }
   if (year < first) {
     return {
       ...base,
       kind: "not-yet",
-      label: `Not yet in Geneva in ${year} — first recorded in ${first}`,
+      label: `Not yet in Geneva, first recorded in ${first}`,
     };
   }
   const before = history.filter((d) => d.year <= year).at(-1);
@@ -147,7 +149,7 @@ export function orgStatus(id, year) {
       kind: "closed",
       label:
         after != null
-          ? `Closed in ${before.year} — back in Geneva in ${after.year}`
+          ? `Closed in ${before.year}, back in ${after.year}`
           : `Closed in ${before.year}`,
     };
   }
@@ -155,13 +157,13 @@ export function orgStatus(id, year) {
     return {
       ...base,
       kind: "no-information",
-      label: `No information in the sources after ${before.year}`,
+      label: `No information after ${before.year}`,
     };
   }
   return {
     ...base,
     kind: "gap",
-    label: `Not recorded in ${year} — recorded in ${before.year} and again in ${after.year}`,
+    label: `Not recorded between ${before.year} and ${after.year}`,
   };
 }
 
@@ -220,19 +222,6 @@ export function eventGroups(history) {
     else groups.push({ year: row.year, events: [entry] });
   });
   return groups;
-}
-
-// The year groups regrouped by decade, for the collapsible timeline
-// (clients: with many changes the list is too long to read in one piece).
-export function decadeGroups(groups) {
-  const decades = [];
-  for (const group of groups) {
-    const decade = Math.floor(group.year / 10) * 10;
-    if (decades.at(-1)?.decade !== decade)
-      decades.push({ decade, label: `${decade}s`, groups: [] });
-    decades.at(-1).groups.push(group);
-  }
-  return decades;
 }
 
 // Nearest organisations for the table (Figma right-side info): the orgs

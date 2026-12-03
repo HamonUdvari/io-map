@@ -1,12 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/preact-vite";
+import { useArgs } from "storybook/preview-api";
 import InfoBox from "./InfoBox";
-import {
-  orgInfo,
-  orgStatus,
-  eventGroups,
-  decadeGroups,
-  nearestTo,
-} from "../lib/org-info.js";
+import { orgInfo, orgStatus, eventGroups, nearestTo } from "../lib/org-info.js";
 
 const meta = {
   title: "UI/InfoBox",
@@ -17,11 +12,9 @@ const meta = {
     info: { table: { disable: true } },
     groups: { table: { disable: true } },
     status: { table: { disable: true } },
-    decades: { table: { disable: true } },
     nearest: { table: { disable: true } },
     photo: { table: { disable: true } },
     url: { table: { disable: true } },
-    sourcesHref: { table: { disable: true } },
     onSelectNearest: { table: { disable: true } },
   },
 } satisfies Meta<typeof InfoBox>;
@@ -37,15 +30,17 @@ const TINTS: Record<string, string> = {
 };
 
 // The real dataset end to end: pick any organisation (by uniqueName) + year.
+// As in the app, a click on a year of the timeline changes the year (here:
+// the year control), and a year in the status row jumps to its entry.
 export const Interactive: StoryObj<{ name: string; year: number }> = {
   args: { name: "Afghanistan", year: 2000 },
   argTypes: {
     year: { control: { type: "range", min: 1920, max: 2026, step: 1 } },
   },
   render: (args) => {
+    const [, updateArgs] = useArgs();
     const info = orgInfo(args.name, args.year);
     if (info == null) return <p class="p-2">No such organisation.</p>;
-    const groups = eventGroups(info.history);
     return (
       <div
         class={`mx-auto flex min-h-dvh max-w-[24.375rem] flex-col ${TINTS[info.key] ?? "bg-io-neutral-500"}`}
@@ -57,10 +52,9 @@ export const Interactive: StoryObj<{ name: string; year: number }> = {
         <InfoBox
           info={info}
           status={orgStatus(args.name, args.year)!}
-          groups={groups}
-          decades={decadeGroups(groups)}
+          groups={eventGroups(info.history)}
           nearest={nearestTo(args.name, args.year)}
-          sourcesHref="#sources"
+          yearAction={(year) => () => updateArgs({ year })}
         />
       </div>
     );

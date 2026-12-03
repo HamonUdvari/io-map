@@ -52,6 +52,11 @@
   --marker-selected-scale: 1.2; /* the selected marker; also the echo of a list row */
   --marker-selected-ring-width: 2px; /* the dark ring of the selected marker */
 
+  /* The line of the information box: the border of the square chips ("In
+     this infobox") and the line under each row of the facts. One value, so
+     that the two stay the same. */
+  --infobox-line-width: 1px;
+
   --radius-io-panel: 0.75rem; /* 12px — infobox/panel corners */
   --radius-io-pill: 1.5rem; /* 24px — nav pills, search, buttons */
 
@@ -510,7 +515,7 @@
     @apply py-2 text-io-title font-bold;
   }
 
-  /* Selected organisation detail (Figma 49-7140): photo, meta, about, anchor
+  /* Selected organisation detail (Figma component "InfoBox"): photo, meta, about, anchor
      nav, timeline, nearest — on the category-tinted drawer surface */
   .infobox {
     /* pt only — the nearest section (last child) runs into the drawer's
@@ -529,15 +534,31 @@
       }
     }
 
-    /* TODO(design): the status line (present / closed / not yet / no
-       information) — the partners want it prominent; [data-status] carries
-       the kind for a per-status treatment */
-    .infobox-status {
-      @apply px-2 text-io-base font-bold;
-    }
-
+    /* The facts as name and value pairs (a dl): two columns of the same
+       width, the names on the left and the values on the right. A line under
+       each row, as thick as the border of the chips below. */
     .infobox-meta {
-      @apply flex flex-col gap-1 px-2 text-io-sm;
+      @apply grid grid-cols-2 px-2 text-io-sm;
+
+      dt,
+      dd {
+        @apply border-b-(length:--infobox-line-width) border-io-neutral-950 py-1;
+      }
+
+      dt {
+        @apply pr-4;
+      }
+
+      /* the status of the organisation in the viewed year: bold when it is
+         not "present", so that a closed organisation shows */
+      .infobox-status:not([data-status^="present"]) {
+        @apply font-bold;
+      }
+
+      /* a year of the status: a link to that year of the timeline */
+      a {
+        @apply underline [text-underline-position:from-font];
+      }
     }
 
     .infobox-about {
@@ -554,11 +575,16 @@
        range is the whole infobox; the title above scrolls away. The -mt
        closes the column gap back to chip spacing. */
     .infobox-anchors {
-      @apply -mt-3 flex flex-wrap items-center gap-1 px-2 py-1;
+      @apply -mt-3 flex items-center gap-1 px-2 py-1;
       @apply sticky top-0 z-10 bg-(--drawer-surface);
+      /* always one line: a jump lands a fixed distance below this bar
+         (scroll-mt-12 on the targets). On a very narrow phone the chips do
+         not all fit; the row then scrolls sideways. contain: the width of
+         the chips must not make the box wider than the drawer. */
+      @apply overflow-x-auto contain-inline-size;
 
       a {
-        @apply border border-io-neutral-950 p-1 text-io-base font-bold;
+        @apply shrink-0 border-(length:--infobox-line-width) border-io-neutral-950 p-1 text-io-base font-bold whitespace-nowrap;
       }
     }
 
@@ -572,41 +598,46 @@
       }
     }
 
-    /* TODO(design): interim decade fold of long timelines (native details) */
-    .infobox-decade {
-      summary {
-        @apply cursor-pointer px-2 py-1 text-io-base font-bold;
-      }
-
-      .infobox-decade-count {
-        @apply text-io-sm font-normal;
-      }
-    }
-
     .infobox-nearest {
       @apply bg-io-neutral-50;
     }
   }
 
-  /* One year of an organisation's history (Figma TimelineEntry): bullet dot,
-     bold year, event blocks with notes and source refs */
+  /* The timeline of an organisation: one row for each year, with the year on
+     the left and its events on the right. The rows share the two columns of
+     the list (subgrid), so all events start at one edge. The name is not
+     "timeline": that is the year slider of the navigation. */
+  .timeline-entries {
+    @apply grid grid-cols-[max-content_1fr] gap-x-4 gap-y-3 px-2 pb-3;
+  }
+
+  /* One year of an organisation's history (Figma TimelineEntry): bold year,
+     event blocks with notes */
   .timeline-entry {
-    @apply flex items-start gap-2 p-1;
+    @apply col-span-full grid grid-cols-subgrid items-baseline;
+    /* a link to a year lands below the sticky chip bar, like the sections */
+    @apply scroll-mt-12;
 
-    .timeline-entry-dot {
-      @apply mt-1.5 size-3 shrink-0 rounded-full bg-io-neutral-950;
-    }
-
-    .timeline-entry-body {
-      @apply flex min-w-0 grow flex-col gap-2;
-    }
-
+    /* The year is in the Mono cut of the font: its digits have one width, so
+       the years line up digit by digit. (The trial cut of OT Alpha has no
+       tabular figures: tabular-nums has no effect on it.) The Mono digits
+       are far apart, so the spacing is a little tighter. */
     .timeline-entry-year {
-      @apply text-io-base font-bold;
+      @apply font-(family-name:--font-alpha-mono) text-io-base font-bold tracking-[-0.02em];
+
+      /* a year that shows the map in that year: a button with the look of a
+         link, like the years of the status row */
+      button {
+        @apply cursor-pointer underline [text-underline-position:from-font];
+      }
+    }
+
+    .timeline-entry-events {
+      @apply flex min-w-0 flex-col gap-2;
     }
 
     .timeline-entry-event {
-      @apply flex flex-col gap-1 pb-3 pl-1 text-io-base;
+      @apply flex flex-col gap-1 text-io-base;
       @apply wrap-break-word; /* unbroken tokens (long URLs in notes/refs) */
     }
 

@@ -16,15 +16,10 @@ import {
   categoryKey,
   nameMatches,
 } from "../lib/orgs.js";
-import {
-  orgInfo,
-  orgStatus,
-  eventGroups,
-  decadeGroups,
-  nearestTo,
-} from "../lib/org-info.js";
+import { orgInfo, orgStatus, eventGroups, nearestTo } from "../lib/org-info.js";
 import { settingsVersion } from "../lib/settings.js";
 import Drawer, { type DrawerState } from "./Drawer";
+import { YEAR_FIRST, YEAR_LAST } from "./Timeline";
 import InfoBox from "./InfoBox";
 import Table from "./Table";
 import TextFilter from "./TextFilter";
@@ -112,7 +107,6 @@ export default function Organisations({
   };
 
   if (info != null) {
-    const groups = eventGroups(info.history);
     return (
       <Drawer
         state={drawer.value}
@@ -129,15 +123,18 @@ export default function Organisations({
         <InfoBox
           info={info}
           status={orgStatus(info.id, year.value)!}
-          groups={groups}
-          decades={decadeGroups(groups)}
+          groups={eventGroups(info.history)}
           nearest={nearestTo(info.id, year.value, {
             cats: categories.value,
           })}
           onSelectNearest={selectRow}
           onHoverNearest={hoverRow}
           onJump={() => (drawer.value = "open")}
-          sourcesHref={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/about/#sources`}
+          yearAction={(y) =>
+            y >= YEAR_FIRST && y <= YEAR_LAST
+              ? () => (year.value = y)
+              : undefined
+          }
         />
       </Drawer>
     );

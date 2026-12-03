@@ -39,12 +39,10 @@ export type OrgStatus = {
   year: number;
 };
 
-type YearGroup = { year: number; events: TimelineEvent[] };
+// the id of the timeline entry of a year: the target of a year link
+const timelineYearId = (year: number) => `infobox-year-${year}`;
 
-// from this many timeline years on, the timeline folds into decades
-const DECADES_FROM = 9;
-
-// Selected organisation detail (Figma 49-7140), rendered in the drawer's
+// Selected organisation detail (Figma component "InfoBox"), rendered in the drawer's
 // content slot on the category-tinted surface; the title lives in the drawer
 // header. Pure presentational: data in via props (org-info.js derivations),
 // photo/url render only when provided — the client columns for those come
@@ -53,22 +51,18 @@ export default function InfoBox({
   info,
   status,
   groups,
-  decades,
   nearest,
   onSelectNearest,
   onHoverNearest,
   onJump,
+  yearAction,
   photo,
   url,
-  sourcesHref,
   class: className,
 }: {
   info: OrgInfo;
   status: OrgStatus;
-  groups: YearGroup[];
-  /** the same groups by decade (org-info.js decadeGroups); long timelines
-      fold into these */
-  decades?: { decade: number; label: string; groups: YearGroup[] }[];
+  groups: { year: number; events: TimelineEvent[] }[];
   nearest: TableRow[];
   /** row click in Nearest Organisations (jump to that organisation) */
   onSelectNearest?: (item: TableRow) => void;
@@ -79,11 +73,12 @@ export default function InfoBox({
       sections — the host expands the sheet here (Safari doesn't focus links
       on click, so the focusin-expand path never fires there). */
   onJump?: () => void;
+  /** what a click on a year of the timeline does (the host shows the map in
+      that year); undefined for a year, or no function at all: the year is
+      plain text */
+  yearAction?: (year: number) => (() => void) | undefined;
   photo?: { src: string; alt: string; credit?: string } | null;
   url?: string | null;
-  /** link to the sources section of the About page (the infobox itself
-      carries no sources — client decision) */
-  sourcesHref?: string | null;
   class?: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -101,15 +96,12 @@ export default function InfoBox({
   // before the first mention there IS no known state — showing the future
   // first row's address/people as current would be wrong
   const known = status.kind !== "not-yet";
-  const folded = decades != null && groups.length >= DECADES_FROM;
-  // the decade that opens: the one the viewed year falls in, else the last
-  // decade before it, else the first
-  const openDecade =
-    decades?.findLast((d) => d.decade <= status.year)?.decade ??
-    decades?.[0]?.decade;
+  // a year in the status text links to its entry in the timeline, when the
+  // timeline has one (a year without an event or a note has no entry)
+  const timelineYears = new Set(groups.map((group) => group.year));
 
   return (
-    <div class={clsx("infobox", className)} ref={root}>
+    <div class={clsx("infobox", className)} ref={root} id="infobox-top">
       {photo != null && (
         <figure class="infobox-photo">
           <img
@@ -122,52 +114,78 @@ export default function InfoBox({
         </figure>
       )}
 
-      {/* TODO(design): the status line — "show if currently closed or not,
-          more prominent"; data-status carries the kind for the styling */}
-      <p class="infobox-status" data-status={status.kind}>
-        {status.label}
-      </p>
-
       {info.description != null && (
         <p class="infobox-about">{info.description}</p>
       )}
 
-      <div class="infobox-meta">
-        <p>
-          Category: {info.category}
+      {/* the facts are name and value pairs: a description list, in two
+          columns so that the values line up (global.css .infobox-meta) */}
+      <dl class="infobox-meta">
+        <dt>Year</dt>
+        <dd>{status.year}</dd>
+        <dt>Status</dt>
+        {/* data-status carries the kind for the styling: a status other
+            than "present" is bold (global.css) */}
+        <dd class="infobox-status" data-status={status.kind}>
+          {status.label.split(/(\d{4})/).map((part, i) => {
+            const linked = /^\d{4}$/.test(part) && timelineYears.has(+part);
+            return (
+              <span key={i}>
+                {linked && (
+                  <a href={`#${timelineYearId(+part)}`} onClick={onJump}>
+                    {part}
+                  </a>
+                )}
+                {!linked && part}
+              </span>
+            );
+          })}
+        </dd>
+        <dt>Category</dt>
+        <dd>
+          {info.category}
           {info.region != null && (
             <>
               <br />
               {info.region}
             </>
           )}
-        </p>
-        {known && (
+        </dd>
+        {known && info.address != null && (
           <>
-            {info.address != null && (
-              <p>
-                {current(info.addressYear)
-                  ? "Address"
-                  : `Last known address (${info.addressYear})`}
-                : {info.address}
-              </p>
-            )}
-            {info.building != null && <p>Building: {info.building}</p>}
+            <dt>
+              {current(info.addressYear)
+                ? "Address"
+                : `Last known address (${info.addressYear})`}
+            </dt>
+            <dd>{info.address}</dd>
           </>
         )}
-        <p>In the sources: {info.activity}</p>
-        {info.representative != null && known && (
-          <p>
-            {current(info.representativeYear)
-              ? "Representative"
-              : `Last known representative (${info.representativeYear})`}
-            : {info.representative}
-          </p>
+        {known && info.building != null && (
+          <>
+            <dt>Building</dt>
+            <dd>{info.building}</dd>
+          </>
         )}
-      </div>
+        <dt>In the sources</dt>
+        <dd>{info.activity}</dd>
+        {known && info.representative != null && (
+          <>
+            <dt>
+              {current(info.representativeYear)
+                ? "Representative"
+                : `Last known representative (${info.representativeYear})`}
+            </dt>
+            <dd>{info.representative}</dd>
+          </>
+        )}
+      </dl>
 
       <h3 class="infobox-anchors-title">In this infobox:</h3>
       <nav class="infobox-anchors" aria-label="In this infobox">
+        {/* the chips stay in view while the box scrolls: this one goes back
+            to the start of the box */}
+        <a href="#infobox-top">Top</a>
         <a href="#infobox-timeline" onClick={onJump}>
           Timeline
         </a>
@@ -176,7 +194,6 @@ export default function InfoBox({
             Nearest organisations
           </a>
         )}
-        {sourcesHref != null && <a href={sourcesHref}>Sources</a>}
         {url != null && (
           <a href={url} target="_blank" rel="noreferrer">
             URL <span aria-hidden="true">↗</span>
@@ -186,42 +203,17 @@ export default function InfoBox({
 
       <section class="infobox-section" id="infobox-timeline">
         <h3>Timeline</h3>
-        {!folded && (
-          <ul role="list">
-            {groups.map((group) => (
-              <TimelineEntry
-                key={group.year}
-                year={group.year}
-                events={group.events}
-              />
-            ))}
-          </ul>
-        )}
-        {folded &&
-          decades!.map((d) => (
-            // TODO(design): the decade fold — native details/summary
-            <details
-              class="infobox-decade"
-              key={d.decade}
-              open={d.decade === openDecade}
-            >
-              <summary>
-                {d.label}{" "}
-                <span class="infobox-decade-count">
-                  {d.groups.length} {d.groups.length === 1 ? "year" : "years"}
-                </span>
-              </summary>
-              <ul role="list">
-                {d.groups.map((group) => (
-                  <TimelineEntry
-                    key={group.year}
-                    year={group.year}
-                    events={group.events}
-                  />
-                ))}
-              </ul>
-            </details>
+        <ul class="timeline-entries" role="list">
+          {groups.map((group) => (
+            <TimelineEntry
+              key={group.year}
+              id={timelineYearId(group.year)}
+              year={group.year}
+              events={group.events}
+              onSelect={yearAction?.(group.year)}
+            />
           ))}
+        </ul>
       </section>
 
       {/* an empty nearest list (absent year, unmapped address, or filters
