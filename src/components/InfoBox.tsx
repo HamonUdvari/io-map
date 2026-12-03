@@ -13,8 +13,12 @@ export type OrgInfo = {
   prefix?: string | null;
   region?: string | null;
   address?: string | null;
+  /** the year of the row that gives the address */
+  addressYear?: number | null;
   building?: string | null;
   representative?: string | null;
+  /** the year of the row that gives the representative */
+  representativeYear?: number | null;
   activity: string;
   description?: string | null;
   /** the year the meta describes (latest row <= viewed year) */
@@ -91,8 +95,9 @@ export default function InfoBox({
       ?.scrollTo({ top: 0, behavior: "instant" });
   }, [info.id ?? info.name]);
 
-  const present =
-    status.kind === "present" || status.kind === "present-no-address";
+  // a value from a row of an earlier year is the last known one, with the
+  // year of that row
+  const current = (year?: number | null) => year === status.year;
   // before the first mention there IS no known state — showing the future
   // first row's address/people as current would be wrong
   const known = status.kind !== "not-yet";
@@ -141,8 +146,10 @@ export default function InfoBox({
           <>
             {info.address != null && (
               <p>
-                {present ? "Address" : `Last known address (${info.at})`}:{" "}
-                {info.address}
+                {current(info.addressYear)
+                  ? "Address"
+                  : `Last known address (${info.addressYear})`}
+                : {info.address}
               </p>
             )}
             {info.building != null && <p>Building: {info.building}</p>}
@@ -151,9 +158,9 @@ export default function InfoBox({
         <p>In the sources: {info.activity}</p>
         {info.representative != null && known && (
           <p>
-            {present
+            {current(info.representativeYear)
               ? "Representative"
-              : `Last known representative (${info.at})`}
+              : `Last known representative (${info.representativeYear})`}
             : {info.representative}
           </p>
         )}

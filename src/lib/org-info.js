@@ -37,13 +37,11 @@ const addressOf = (row) =>
     ? row.addressInfoboxDisplay
     : row.addressOSM;
 
-const latestWith = (history, field, year) => {
-  const known = history.filter((d) => d.year <= year && hasContent(d[field]));
-  return known.length ? known.at(-1)[field] : null;
-};
-
-// Header/meta content for one organisation (by uniqueName), as of `year` (fields
-// fall back to the latest known value so a sparse row doesn't blank the meta block).
+// Header/meta content for one organisation (by uniqueName), as of `year`. A
+// field falls back to the latest row that has a value, so a sparse row does
+// not blank the meta block. The year of that row comes with the value
+// (addressYear, representativeYear): the infobox says "last known" when the
+// value is not from the viewed year.
 export function orgInfo(id, year) {
   const history = orgRows(id);
   if (history.length === 0) return null;
@@ -59,6 +57,27 @@ export function orgInfo(id, year) {
         (hasAddress(d.addressInfoboxDisplay) || hasAddress(d.addressOSM)),
     )
     .at(-1);
+  const address = addressRow ? addressOf(addressRow) : null;
+  // a building belongs to an address: the latest one of the rows with this
+  // address, not the building of an address before a move
+  const buildingRow = history
+    .filter(
+      (d) =>
+        d.year <= at &&
+        address != null &&
+        addressOf(d) === address &&
+        hasContent(d.locationBuilding),
+    )
+    .at(-1);
+  const representativeRow = history
+    .filter((d) => d.year <= at && hasContent(d.representativeName))
+    .at(-1);
+  // One uniqueName can hold an organisation and the one before it (the GATT,
+  // then the WTO), each with its description: the latest one up to the
+  // described year. Before the first description: the first.
+  const described = history.filter((d) => hasContent(d.description));
+  const descriptionRow =
+    described.filter((d) => d.year <= at).at(-1) ?? described[0];
   return {
     id,
     name: row.nameEN, // the name carried in the described year
@@ -69,12 +88,15 @@ export function orgInfo(id, year) {
     key: categoryKey(row),
     prefix: PREFIXES[row.filterCategory] ?? null,
     region: hasContent(row.filterRegion) ? row.filterRegion : null,
-    address: addressRow ? addressOf(addressRow) : null,
-    building: latestWith(history, "locationBuilding", at),
-    representative: latestWith(history, "representativeName", at),
+    address,
+    addressYear: addressRow ? addressRow.year : null,
+    building: buildingRow ? buildingRow.locationBuilding : null,
+    representative: representativeRow
+      ? representativeRow.representativeName
+      : null,
+    representativeYear: representativeRow ? representativeRow.year : null,
     activity: `${history[0].year}–${history.at(-1).year}`,
-    // organisation-level text: the sheet repeats or places it on any row
-    description: latestWith(history, "description", Infinity),
+    description: descriptionRow ? descriptionRow.description : null,
     at, // the year the meta actually describes (latest row <= viewed year)
     firstYear: history[0].year,
     history,
@@ -98,7 +120,10 @@ export function orgStatus(id, year) {
   const base = { year, first, last };
   const state = orgStateIn(id, year);
   if (state != null) {
-    const located = hasAddress(state.addressOSM);
+    // the same test as the address row of the infobox (orgInfo): the row
+    // of the viewed year has an address text, for the map or for display
+    const located =
+      hasAddress(state.addressInfoboxDisplay) || hasAddress(state.addressOSM);
     return {
       ...base,
       kind: located ? "present" : "present-no-address",
@@ -178,9 +203,13 @@ const eventTitle = (row, previous) => {
 // event still appear when they carry a note — the "first mention" case.
 export function eventGroups(history) {
   const groups = [];
+  // the last row of an EARLIER year: a row of the same year (an address
+  // change next to a name change) already has the new name
+  let earlier = null;
   history.forEach((row, i) => {
+    if (i > 0 && history[i - 1].year < row.year) earlier = history[i - 1];
     const entry = {
-      title: hasContent(row.event) ? eventTitle(row, history[i - 1]) : null,
+      title: hasContent(row.event) ? eventTitle(row, earlier) : null,
       note: hasContent(row.notesEN) ? row.notesEN : null,
     };
     // yearly rows with nothing to TELL drop out: most rows only attest that
