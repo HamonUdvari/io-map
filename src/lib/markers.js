@@ -2,12 +2,15 @@
 // individually spread dots zoomed in — the v3-overlapping-points notebook's
 // zoom policy, wired to the site's year + category signals.
 //
-// ALL behaviour/geometry tuning lives in MARKER_PARAMS below. Colors,
+// The behaviour and geometry values are in SETTINGS.markers (the ones that
+// the team can change) and in MARKER_PARAMS below (the fixed ones). Colors,
 // strokes, and hover states live in global.css (.marker, .marker-count) on
 // the io- design tokens — between the two, every styling knob has one home.
 import Supercluster from "supercluster";
 import { h, render } from "preact";
 import { effect } from "./state.js";
+import { SETTINGS, settingsVersion } from "./settings.js";
+import { pushApart, worldPx } from "./marker-layout.js";
 import { filteredPoints, categoryKey, CATEGORY_ORDER } from "./orgs.js";
 import MarkerTip from "../components/MarkerTip";
 import {
@@ -16,25 +19,47 @@ import {
   toFeatures,
 } from "../../docs/lib/io-data.js";
 
-// The notebook's parameters — adapt the marker behaviour here. Every number
-// and switch can also be set from the URL for live tuning, e.g.
-// ?clusterRadius=60&spreadAtZoom=15&clusterByCategory=1 (see the end of the
-// object).
+// The values that the team can change: SETTINGS.markers. Their saved values
+// are in src/data/map-settings.json, and src/lib/settings-schema.js says what
+// each one is. The tuning panel (?tune) changes them live, and the address of
+// the page can set them (?clusterRadius=60&clusterByCategory=1).
+//   clusterRadius: supercluster radius (512-unit tiles ≈ half that in px)
+//   clusterMinRadius, clusterMaxRadius, clusterFullCount: the size of a
+//     cluster circle (clusterRadiusFor below). The largest circle must fit
+//     clusterRadius, or circles overlap: the index puts clusters about
+//     clusterRadius / 2 px apart. About clusterRadius / 4 works.
+//   clusterMinPoints: organisations needed to form a cluster
+//   spreadAtZoom: below it clusters; at and above it each organisation is a dot
+//   clusterByCategory: one cluster set for each category instead of one for
+//     all. No cluster is ever mixed (grey).
+//   collide: push apart the markers that overlap (marker-layout.js)
+//   collideGap: px between two circles after the push
+//   dotRadius: px radius of a single dot (selection scales via CSS)
+//   jitterRadius: px spread cloud for organisations sharing one address; with
+//     collide it is only where the dots start
+//   tipMaxRows: hover-tip member rows before "+ N more"
+const tuned = SETTINGS.markers;
+
+// The fixed values of the marker behaviour. The address of the page cannot
+// set them: a wrong value here (clusterMaxZoom) can stop the map.
 export const MARKER_PARAMS = {
-  spreadAtZoom: 16, // below: clusters; at/above: every organisation its own dot
-  clusterRadius: 40, // supercluster radius (512-unit tiles ≈ half that in px)
   clusterMaxZoom: 19, // supercluster stops merging above this zoom
-  clusterMinPoints: 2, // organisations needed to form a cluster
-  // EXPERIMENT (off): one cluster set for each category instead of one for
-  // all. No cluster is ever mixed (grey); clusters of different categories
-  // can then overlap at one place.
-  clusterByCategory: false,
-  jitterRadius: 10, // px spread cloud for organisations sharing one address
-  dotRadius: 5, // px radius of a single organisation dot (selection scales via CSS)
   selectDelay: 250, // ms: let the dot's scale-up play before the infobox opens
-  clusterRadiusFor: (count) => Math.min(28, 8 + 4 * Math.sqrt(count)),
+  // The radius of a cluster circle. It grows with the root of the count: from
+  // clusterMinRadius for 2 organisations to clusterMaxRadius for
+  // clusterFullCount organisations or more. It is always larger than a dot.
+  clusterRadiusFor: (count) => {
+    const { clusterMinRadius, clusterMaxRadius, clusterFullCount } = tuned;
+    const grown =
+      (Math.sqrt(count) - Math.SQRT2) /
+      (Math.sqrt(Math.max(3, clusterFullCount)) - Math.SQRT2);
+    return Math.max(
+      tuned.dotRadius + 1,
+      clusterMinRadius +
+        (clusterMaxRadius - clusterMinRadius) * Math.min(1, Math.max(0, grown)),
+    );
+  },
   bboxPad: 0.2, // cluster query overscan, so markers slide in instead of popping
-  tipMaxRows: 8, // hover-tip member rows before "+ N more"
   // touch taps on bare map activate the nearest marker whose EDGE is within
   // this many px — a 10px dot alone is far below the 44px target that Apple
   // HIG / WCAG 2.5.5 recommend (WCAG 2.5.8 AA minimum: 24px); mouse stays
@@ -43,17 +68,6 @@ export const MARKER_PARAMS = {
   clusterFlyMs: 750, // cluster-tap fly-in (half the factory's 1500 — 2x speed)
   longPressMs: 450, // touch: hold this long on a marker to peek at its tip
 };
-
-// URL overrides: only keys that exist above, only numbers and switches.
-if (typeof location !== "undefined") {
-  for (const [key, raw] of new URLSearchParams(location.search)) {
-    const current = MARKER_PARAMS[key];
-    if (typeof current === "number" && raw !== "" && isFinite(+raw))
-      MARKER_PARAMS[key] = +raw;
-    if (typeof current === "boolean")
-      MARKER_PARAMS[key] = raw === "1" || raw === "true";
-  }
-}
 
 const markerClass = (key) => `marker marker-${key ?? "neutral"}`;
 
@@ -122,7 +136,7 @@ const activate = (el, { map, index, selected, tip }) => {
         center: datum.geometry.coordinates,
         zoom: Math.min(
           index.getClusterExpansionZoom(datum.properties.cluster_id),
-          MARKER_PARAMS.spreadAtZoom,
+          tuned.spreadAtZoom,
         ),
       },
       { duration: MARKER_PARAMS.clusterFlyMs },
@@ -285,7 +299,7 @@ const tipAddress = (d) => d.addressInfoboxDisplay || d.addressOSM || null;
 // a one-row table — the address line only earns its place when it is the
 // SHARED address of several members.
 function tipProps(members, address) {
-  const items = members.slice(0, MARKER_PARAMS.tipMaxRows).map(tipRow);
+  const items = members.slice(0, tuned.tipMaxRows).map(tipRow);
   return {
     items,
     address: members.length > 1 ? address : null,
@@ -293,9 +307,8 @@ function tipProps(members, address) {
   };
 }
 
-// EXPERIMENT (MARKER_PARAMS.clusterByCategory): one supercluster index for
-// each category behind the three calls the overlay uses, so no cluster mixes
-// categories. Cluster ids are made unique across the indexes by folding the
+// tuned.clusterByCategory: one supercluster index for each category behind
+// the three calls the overlay uses, so no cluster mixes categories. Cluster ids are made unique across the indexes by folding the
 // index number into them.
 function perCategoryIndex(points, options) {
   const groups = new Map();
@@ -425,43 +438,31 @@ export function attachMarkers(
   map.svg.on("pointerover.tip", (event) => {
     if (!event.target.closest("g.cluster, circle.org")) tip.hide();
   });
+  // The cluster index, the dots and the layout depend on the points and on
+  // the settings, not on the selection. They are kept while those stay the
+  // same: a selection runs the effect again, and must not build them again.
+  let data = null;
   const dispose = effect(() => {
     const sel = selected.value;
     tip.hide(); // the hovered marker may not survive the data change
-    const points = filteredPoints(year.value, categories.value, query.value);
-
-    // same-address stacks spread apart with deterministic jitter (spread
-    // mode); members ride along for the hover tip's shared-address list
-    const spread = [];
-    for (const members of groupByCoordinate(points).values()) {
-      const offsets = stackOffsets(members.length, MARKER_PARAMS.jitterRadius);
-      members.forEach((d, i) => spread.push({ d, members, off: offsets[i] }));
-    }
-
-    // per-category counts ride up into the clusters for the color rule
-    const allIndex = new Supercluster({
-      radius: MARKER_PARAMS.clusterRadius,
-      maxZoom: MARKER_PARAMS.clusterMaxZoom,
-      minPoints: MARKER_PARAMS.clusterMinPoints,
-      map: (p) => {
-        const k = categoryKey(p);
-        return Object.fromEntries(
-          CATEGORY_ORDER.map((c) => [c, k === c ? 1 : 0]),
-        );
-      },
-      reduce: (acc, p) => {
-        for (const c of CATEGORY_ORDER) acc[c] += p[c];
-      },
-    }).load(toFeatures(points));
-    const index = MARKER_PARAMS.clusterByCategory
-      ? perCategoryIndex(points, allIndex.options)
-      : allIndex;
+    const key = JSON.stringify([
+      year.value,
+      categories.value,
+      query.value,
+      settingsVersion.value, // the tuning panel (?tune) changed a value
+    ]);
+    if (data?.key !== key)
+      data = {
+        key,
+        ...markerData(
+          filteredPoints(year.value, categories.value, query.value),
+        ),
+      };
 
     // one context object per effect run: draw() runs per camera frame and
     // caches the selected org's containing cluster per integer zoom in it
     const ctx = {
-      index,
-      spread,
+      ...data,
       map,
       sel,
       selected,
@@ -483,9 +484,21 @@ export function attachMarkers(
           if (currentCtx != null)
             map.setOverlay((g, helpers) => draw(g, helpers, currentCtx));
         });
+  // ?tune in the address: the tuning panel. The page loads it (and its
+  // library) only then.
+  let panel = null;
+  let disposed = false;
+  if (new URLSearchParams(location.search).has("tune"))
+    import("./tuning-panel.js").then(({ openTuningPanel }) => {
+      // the file can arrive after the map is gone
+      if (!disposed) panel = openTuningPanel();
+    });
+
   return () => {
+    disposed = true;
     dispose();
     disposeHover?.();
+    panel?.destroy();
     clearLongPress();
     tip.dispose();
     map.setOverlay(() => {});
@@ -496,6 +509,40 @@ export function attachMarkers(
     map.svg.on("pointerup.assist", null);
     map.svg.on("pointercancel.assist", null);
   };
+}
+
+// What the overlay draws for one set of points: the cluster index, the dots
+// of the spread mode, and the layout of each zoom level (levelLayout fills
+// it).
+function markerData(points) {
+  // same-address stacks spread apart with deterministic jitter (spread
+  // mode); members ride along for the hover tip's shared-address list
+  const spread = [];
+  for (const members of groupByCoordinate(points).values()) {
+    const offsets = stackOffsets(members.length, tuned.jitterRadius);
+    members.forEach((d, i) => spread.push({ d, members, off: offsets[i] }));
+  }
+
+  // per-category counts ride up into the clusters for the color rule
+  const options = {
+    radius: tuned.clusterRadius,
+    maxZoom: MARKER_PARAMS.clusterMaxZoom,
+    minPoints: tuned.clusterMinPoints,
+    map: (p) => {
+      const k = categoryKey(p);
+      return Object.fromEntries(
+        CATEGORY_ORDER.map((c) => [c, k === c ? 1 : 0]),
+      );
+    },
+    reduce: (acc, p) => {
+      for (const c of CATEGORY_ORDER) acc[c] += p[c];
+    },
+  };
+  const index = tuned.clusterByCategory
+    ? perCategoryIndex(points, options)
+    : new Supercluster(options).load(toFeatures(points));
+
+  return { index, spread, layoutByZ: new Map() };
 }
 
 // The cluster (if any) holding `name` at this integer zoom — it inherits
@@ -528,32 +575,112 @@ function hintClusterId(ctx, name, z) {
   return ctx.hintCache.byZ.get(z);
 }
 
+// the key of a marker in the layout: a cluster, or one organisation
+const clusterKey = (id) => `c${id}`;
+const orgKey = (name) => `s${name}`;
+const markerKey = (c) =>
+  c.properties.cluster
+    ? clusterKey(c.properties.cluster_id)
+    : orgKey(c.properties.uniqueName);
+
+// The markers of one whole zoom level for the layout (marker-layout.js):
+// below spreadAtZoom the clusters and the organisations outside a cluster, at
+// their true place...
+const clusterBodies = (ctx, z) =>
+  ctx.index.getClusters([-180, -85, 180, 85], z).map((c) => {
+    const [x, y] = worldPx(c.geometry.coordinates, z);
+    const p = c.properties;
+    const kinds = p.cluster ? CATEGORY_ORDER.filter((k) => p[k] > 0) : [];
+    return {
+      id: markerKey(c),
+      x,
+      y,
+      r: p.cluster
+        ? MARKER_PARAMS.clusterRadiusFor(p.point_count)
+        : tuned.dotRadius,
+      weight: p.cluster ? p.point_count : 1,
+      kind: p.cluster
+        ? kinds.length === 1
+          ? kinds[0]
+          : "cluster"
+        : (categoryKey(p) ?? "neutral"),
+    };
+  });
+// ...and from spreadAtZoom each organisation as a dot. The dots of one
+// address start in their jitter cloud, so the push has a direction for them.
+const dotBodies = (ctx, z) =>
+  ctx.spread.map(({ d, off }) => {
+    const [x, y] = worldPx([d.long, d.lat], z);
+    return {
+      id: orgKey(d.uniqueName),
+      x,
+      y,
+      dx: off[0],
+      dy: off[1],
+      r: tuned.dotRadius,
+      weight: 1,
+      kind: categoryKey(d) ?? "neutral",
+    };
+  });
+
+// The layout of one whole zoom level: the offset of each marker from its true
+// place, so that no two circles overlap (tuned.collide, marker-layout.js),
+// and `reach`, the largest of these offsets in px. It is computed for ALL
+// markers of the level, not for the view, so a pan does not move a marker
+// against the map. Between two whole levels the offsets of the lower level
+// stay, in px. Cached for each level with the marker data.
+const NO_LAYOUT = { offsets: new Map(), reach: 0 };
+function levelLayout(ctx, z) {
+  if (!tuned.collide) return NO_LAYOUT;
+  if (!ctx.layoutByZ.has(z)) {
+    const bodies =
+      z < tuned.spreadAtZoom ? clusterBodies(ctx, z) : dotBodies(ctx, z);
+    const offsets = pushApart(bodies, { gap: tuned.collideGap });
+    let reach = 0;
+    for (const [dx, dy] of offsets.values())
+      reach = Math.max(reach, Math.hypot(dx, dy));
+    ctx.layoutByZ.set(z, { offsets, reach });
+  }
+  return ctx.layoutByZ.get(z);
+}
+
 function draw(g, { zoomLevel, bbox, project }, ctx) {
   const { index, spread, map, sel, selected, tip } = ctx;
   // table-row hover echo; the selected org's own treatment wins ties
   const hov = ctx.hovered != null ? ctx.hovered.peek() : null;
   const hint = hov !== sel ? hov : null;
-  const clustered = zoomLevel < MARKER_PARAMS.spreadAtZoom;
+  const clustered = zoomLevel < tuned.spreadAtZoom;
+  const z = Math.max(0, Math.floor(zoomLevel));
+  const { offsets, reach } = levelLayout(ctx, z);
+  // The clusters to draw: the ones in the view, with a margin. A marker is
+  // drawn at its true place plus its offset, so the margin also holds the
+  // largest offset of the level: else a marker near an edge shows and goes
+  // inside the view.
   const [w, s, e, n] = bbox;
-  const pad = MARKER_PARAMS.bboxPad;
+  const [x0, y0] = project([w, n]);
+  const [x1, y1] = project([e, s]);
+  const padX = MARKER_PARAMS.bboxPad + reach / Math.max(1, x1 - x0);
+  const padY = MARKER_PARAMS.bboxPad + reach / Math.max(1, y1 - y0);
   const clusters = clustered
     ? index.getClusters(
         [
-          w - (e - w) * pad,
-          s - (n - s) * pad,
-          e + (e - w) * pad,
-          n + (n - s) * pad,
+          w - (e - w) * padX,
+          s - (n - s) * padY,
+          e + (e - w) * padX,
+          n + (n - s) * padY,
         ],
-        Math.max(0, Math.floor(zoomLevel)),
+        z,
       )
     : [];
+  // a dot without a layout (collide off) keeps its jitter offset
+  const dotAt = (o) => {
+    const [x, y] = project([o.d.long, o.d.lat]);
+    const [dx, dy] = offsets.get(orgKey(o.d.uniqueName)) ?? o.off;
+    return [x + dx, y + dy];
+  };
 
   g.selectAll("g.cluster")
-    .data(clusters, (c) =>
-      c.properties.cluster
-        ? `c${c.properties.cluster_id}`
-        : `s${c.properties.uniqueName}`,
-    )
+    .data(clusters, markerKey)
     .join((enter) => {
       const gc = enter.append("g").attr("class", "cluster");
       gc.append("circle");
@@ -564,7 +691,6 @@ function draw(g, { zoomLevel, bbox, project }, ctx) {
       return gc;
     })
     .call((groups) => {
-      const z = Math.max(0, Math.floor(zoomLevel));
       const ringed = sel != null && clustered ? selClusterId(ctx, z) : null;
       const hinted =
         hint != null && clustered ? hintClusterId(ctx, hint, z) : null;
@@ -590,13 +716,17 @@ function draw(g, { zoomLevel, bbox, project }, ctx) {
         .attr("r", (c) =>
           c.properties.cluster
             ? MARKER_PARAMS.clusterRadiusFor(c.properties.point_count)
-            : MARKER_PARAMS.dotRadius,
+            : tuned.dotRadius,
         );
       groups
         .select("text")
         .text((c) => (c.properties.cluster ? c.properties.point_count : ""));
     })
-    .attr("transform", (c) => `translate(${project(c.geometry.coordinates)})`)
+    .attr("transform", (c) => {
+      const [x, y] = project(c.geometry.coordinates);
+      const [dx, dy] = offsets.get(markerKey(c)) ?? [0, 0];
+      return `translate(${x + dx},${y + dy})`;
+    })
     .on("pointerover", (event) => {
       raise(event); // svg paints in document order — hovered marker on top
       tip.show(event, tipPropsFor(event.currentTarget, index));
@@ -627,9 +757,9 @@ function draw(g, { zoomLevel, bbox, project }, ctx) {
               : ""
         }`,
     )
-    .attr("r", MARKER_PARAMS.dotRadius)
-    .attr("cx", (o) => project([o.d.long, o.d.lat])[0] + o.off[0])
-    .attr("cy", (o) => project([o.d.long, o.d.lat])[1] + o.off[1])
+    .attr("r", tuned.dotRadius)
+    .attr("cx", (o) => dotAt(o)[0])
+    .attr("cy", (o) => dotAt(o)[1])
     .on("pointerover", (event) => {
       raise(event); // svg paints in document order — hovered marker on top
       tip.show(event, tipPropsFor(event.currentTarget, index));
