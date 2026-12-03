@@ -9,6 +9,25 @@ export type DrawerState = "closed" | "half" | "open";
 // Below it, the drawer is a bottom sheet.
 export const DRAWER_PANEL_QUERY = "(min-width: 80rem)";
 
+// The height of the sheet that shows at a detent, in px, from fixed sizes:
+// the half detent, and the smallest header for the closed detent (the real
+// header is taller with a wrapped title). For code that must not follow the
+// sheet while it moves or while its header grows, such as the limits of the
+// map. The open detent counts as half: the sheet then covers the map, and a
+// change between half and open must change nothing.
+export const sheetRestHeight = (
+  el: HTMLElement,
+  state: DrawerState = el.dataset.state as DrawerState,
+) => {
+  const header = el.querySelector(".drawer-header");
+  if (state === "closed" && header != null)
+    return parseFloat(getComputedStyle(header).minHeight) || 0;
+  const half = parseFloat(
+    getComputedStyle(el).getPropertyValue("--drawer-half"),
+  );
+  return Math.min(el.clientHeight, half || 0);
+};
+
 const useMediaQuery = (query: string) => {
   const match = useSignal(matchMedia(query).matches);
   useEffect(() => {
