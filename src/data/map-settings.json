@@ -1,0 +1,24 @@
+{
+  "markers": {
+    "clusterRadius": 80,
+    "clusterMinRadius": 9,
+    "clusterMaxRadius": 18,
+    "clusterFullCount": 25,
+    "clusterMinPoints": 2,
+    "spreadAtZoom": 16,
+    "clusterByCategory": true,
+    "collide": true,
+    "collideGap": 2,
+    "dotRadius": 5,
+    "jitterRadius": 10,
+    "tipMaxRows": 8
+  },
+  "nearest": {
+    "nearestRadius": 500,
+    "nearestMax": 50
+  },
+  "basemap": {
+    "lineTone": 0.62,
+    "backgroundTone": 0.27
+  }
+}
