@@ -4,6 +4,7 @@
 // display-address-or-OSM fallback, and latest-row-at-year selection.
 import { rows, pointsIn, filteredPoints, categoryKey } from "./orgs.js";
 import { CATEGORY_LABELS } from "./categories.js";
+import { SETTINGS } from "./settings.js";
 import { haversineMeters, formatDistance } from "../../docs/lib/io-data.js";
 
 // literal "no" is the sheet's explicit none placeholder
@@ -152,7 +153,8 @@ export function eventGroups(history) {
 // Nearest organisations for the table (Figma right-side info): the orgs
 // within `radius` meters, nearest first, at most `max` of them. The quarter
 // of the Place des Nations has more than 100 orgs within 500 m. When the
-// neighbourhood is sparser than `min`: the `min` closest.
+// neighbourhood is sparser than `min`: the `min` closest. `radius` and `max`
+// are settings (group "nearest" in src/data/map-settings.json).
 // The list follows the category chips, like the map. It does not follow the
 // name filter: a name that found the org must not empty its neighbourhood.
 // The selected org itself anchors from the unfiltered set, so the chips
@@ -165,7 +167,12 @@ export function eventGroups(history) {
 export function nearestTo(
   id,
   year,
-  { cats = [], radius = 500, min = 5, max = 50 } = {},
+  {
+    cats = [],
+    radius = SETTINGS.nearest.nearestRadius,
+    min = 5,
+    max = SETTINGS.nearest.nearestMax,
+  } = {},
 ) {
   const self = pointsIn(year).find((d) => d.uniqueName === id);
   if (!self) return [];

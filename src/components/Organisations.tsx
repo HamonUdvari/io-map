@@ -22,6 +22,7 @@ import {
   nearestTo,
   demoContent,
 } from "../lib/org-info.js";
+import { settingsVersion } from "../lib/settings.js";
 import Drawer, { type DrawerState } from "./Drawer";
 import InfoBox from "./InfoBox";
 import Table from "./Table";
@@ -47,6 +48,8 @@ export default function Organisations({
   class?: string;
 }) {
   const drawer = useSignal<DrawerState>("half");
+  // a changed setting (tuning panel) can change the nearest list
+  void settingsVersion.value;
   const selected = selectedOrg.value;
   const points = pointsIn(year.value);
 
