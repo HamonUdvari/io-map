@@ -75,6 +75,12 @@
      the map and never above the panel. */
   --panel-width: 24.3125rem; /* 389px */
 
+  /* The space on the two sides of the title row of the drawer. The content
+     of the drawer uses the same value (the search field, the rows of the
+     list, and the infobox), so that it starts under the title and ends under
+     the close cross. */
+  --drawer-inset: calc(var(--spacing) * 4); /* 16px */
+
   --color-primary: var(--color-io-neutral-50);
   --color-onprimary: var(--color-io-neutral-950);
 }
@@ -455,7 +461,7 @@
     /* the title row, under the grabber. It centers itself in the free space
        of the header (auto margins): the header has a minimum height */
     .drawer-header-row {
-      @apply my-auto flex items-center gap-2 px-4;
+      @apply my-auto flex items-center gap-2 px-(--drawer-inset);
 
       /* with the close cross: the cross is a 48px wide box that sits flush
          with the edge */
@@ -523,7 +529,7 @@
     @apply flex flex-col gap-4 pt-2;
 
     .infobox-photo {
-      @apply flex flex-col gap-1 px-2;
+      @apply flex flex-col gap-1 px-(--drawer-inset);
 
       img {
         @apply w-full rounded-io-panel;
@@ -538,7 +544,7 @@
        width, the names on the left and the values on the right. A line under
        each row, as thick as the border of the chips below. */
     .infobox-meta {
-      @apply grid grid-cols-2 px-2 text-io-sm;
+      @apply grid grid-cols-2 px-(--drawer-inset) text-io-sm;
 
       dt,
       dd {
@@ -562,11 +568,11 @@
     }
 
     .infobox-about {
-      @apply px-2 text-io-base;
+      @apply px-(--drawer-inset) text-io-base;
     }
 
     .infobox-anchors-title {
-      @apply px-2 text-io-base font-bold;
+      @apply px-(--drawer-inset) text-io-base font-bold;
     }
 
     /* anchor nav: bordered sharp-cornered chips — deliberately NOT the pill
@@ -575,7 +581,7 @@
        range is the whole infobox; the title above scrolls away. The -mt
        closes the column gap back to chip spacing. */
     .infobox-anchors {
-      @apply -mt-3 flex items-center gap-1 px-2 py-1;
+      @apply -mt-3 flex items-center gap-1 px-(--drawer-inset) py-1;
       @apply sticky top-0 z-10 bg-(--drawer-surface);
       /* always one line: a jump lands a fixed distance below this bar
          (scroll-mt-12 on the targets). On a very narrow phone the chips do
@@ -594,7 +600,7 @@
       @apply scroll-mt-12;
 
       h3 {
-        @apply p-2 text-io-base font-bold;
+        @apply px-(--drawer-inset) py-2 text-io-base font-bold;
       }
     }
 
@@ -608,7 +614,7 @@
      the list (subgrid), so all events start at one edge. The name is not
      "timeline": that is the year slider of the navigation. */
   .timeline-entries {
-    @apply grid grid-cols-[max-content_1fr] gap-x-4 gap-y-3 px-2 pb-3;
+    @apply grid grid-cols-[max-content_1fr] gap-x-4 gap-y-3 px-(--drawer-inset) pb-3;
   }
 
   /* One year of an organisation's history (Figma TimelineEntry): bold year,
@@ -668,9 +674,12 @@
   }
 
   /* the filter's slot in the drawer: pinned above the scrolling list, panel
-     background so rows slide under, page-rhythm inset (Figma panel: x=8) */
+     background so rows slide under. The field has the colour of the panel,
+     so its edge does not show: what must start under the title is its
+     magnifier. The slot is thus narrower than the inset by the inner space
+     of the field (2 units). */
   .org-filter {
-    @apply sticky top-0 z-10 bg-io-neutral-50 p-2;
+    @apply sticky top-0 z-10 bg-io-neutral-50 px-[calc(var(--drawer-inset)-var(--spacing)*2)] py-2;
   }
 
   .filter-panel {
@@ -763,6 +772,14 @@
   .table-item {
     @apply flex items-center gap-2 px-2 py-1.5;
     @apply text-io-base text-io-neutral-950 odd:bg-io-neutral-100 even:bg-io-neutral-50;
+
+    /* in the drawer (the list) and in the infobox (the nearest list) a row
+       keeps its stripe from edge to edge; its content starts under the title
+       and ends under the close cross */
+    .drawer &,
+    .infobox & {
+      @apply px-(--drawer-inset);
+    }
 
     /* clickable rows (drawer table): row click opens the infobox */
     &[role="button"] {

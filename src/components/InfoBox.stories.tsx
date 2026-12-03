@@ -45,7 +45,7 @@ export const Interactive: StoryObj<{ name: string; year: number }> = {
       <div
         class={`mx-auto flex min-h-dvh max-w-[24.375rem] flex-col ${TINTS[info.key] ?? "bg-io-neutral-500"}`}
       >
-        <h2 class="p-2 text-io-title font-bold">
+        <h2 class="px-(--drawer-inset) py-2 text-io-title font-bold">
           {info.prefix != null && `[${info.prefix}] `}
           {info.name}
         </h2>
