@@ -3,7 +3,7 @@ import clsx from "clsx";
 export type Category = { id: string; label: string };
 
 // The three organisation categories (Figma "CategoryFilter"). The labels are
-// the category values of the dataset (column `filterOrgCategory`), letter for
+// the category values of the dataset (column `filterCategory`), letter for
 // letter: the data is the reference for spelling.
 export const CATEGORIES: Category[] = [
   { id: "pr", label: "Permanent Representation" },
