@@ -129,7 +129,6 @@ export default function Organisations({
           groups={eventGroups(info.history)}
           nearest={nearestTo(info.id, year.value, {
             cats: categories.value,
-            query: query.value,
           })}
           absentYear={active ? null : year.value}
           onSelectNearest={selectRow}

@@ -148,25 +148,22 @@ export function eventGroups(history) {
 
 // Nearest organisations for the table (Figma right-side info): every org
 // within `radius` meters — or the `min` closest when the neighbourhood is
-// sparser than that — among the orgs the GLOBAL filters allow (category
-// chips + name query, like the map). The selected org itself anchors from
-// the unfiltered set, so filters never orphan it. "same addr." under a
-// metre.
+// sparser than that.
+// The list follows the category chips, like the map. It does not follow the
+// name filter: a name that found the org must not empty its neighbourhood.
+// The selected org itself anchors from the unfiltered set, so the chips
+// never orphan it. "same addr." under a metre.
 /**
  * @param {string} id uniqueName
  * @param {number} year
- * @param {{cats?: string[], query?: string, radius?: number, min?: number}} [options]
+ * @param {{cats?: string[], radius?: number, min?: number}} [options]
  */
-export function nearestTo(
-  id,
-  year,
-  { cats = [], query = "", radius = 500, min = 5 } = {},
-) {
+export function nearestTo(id, year, { cats = [], radius = 500, min = 5 } = {}) {
   const self = pointsIn(year).find((d) => d.uniqueName === id);
   if (!self) return [];
   // distances from self only (O(n)) — io-data's nearestNeighbors builds the
   // full all-pairs map, too slow to run per render during a year drag
-  const sorted = filteredPoints(year, cats, query)
+  const sorted = filteredPoints(year, cats, "")
     .filter((d) => d.uniqueName !== id)
     .map((point) => ({
       point,
