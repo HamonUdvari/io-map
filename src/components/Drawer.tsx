@@ -80,6 +80,7 @@ export default function Drawer({
   onStateChange,
   onClose,
   header,
+  titleId,
   children,
   class: className,
 }: {
@@ -89,8 +90,14 @@ export default function Drawer({
   /** renders a close (×) button at the end of the header row, on all
       layouts (Figma "Drawer/Close") */
   onClose?: () => void;
-  /** left side of the header row (title, counts, …) */
+  /** the header slot: the title of an organisation, or the counts of the
+      list. The closed sheet shows the header down to the element with the
+      mark data-drawer-peek; with no mark, the whole header */
   header?: ComponentChildren;
+  /** the id of the element in the header that names the grabber button.
+      Without it, the whole header slot is the name: give it when the slot
+      holds more than a title */
+  titleId?: string;
   children?: ComponentChildren;
   class?: string;
 }) {
@@ -98,18 +105,28 @@ export default function Drawer({
   const headerEl = useRef<HTMLDivElement>(null);
   const contentEl = useRef<HTMLDivElement>(null);
   const contentId = useId();
-  const titleId = useId();
+  const slotId = useId();
 
-  // the collapsed peek always shows the WHOLE header: measure it and write
-  // --drawer-peek on the drawer — the CSS translate calc and the drag stops
-  // both read the variable, so wrapped two-line titles are never clipped
+  // The closed sheet shows the header: measure it and write --drawer-peek on
+  // the drawer. The CSS translate calc and the drag stops both read the
+  // variable, so a title that wraps to two lines is never clipped. When an
+  // element of the header has the mark data-drawer-peek (the heading row of
+  // the counts of the list), the closed sheet shows the header only down to
+  // the end of that element.
   useEffect(() => {
     const el = root.current;
     const head = headerEl.current;
     if (el == null || head == null) return;
-    const ro = new ResizeObserver(() =>
-      el.style.setProperty("--drawer-peek", `${head.offsetHeight}px`),
-    );
+    const ro = new ResizeObserver(() => {
+      const mark = head.querySelector("[data-drawer-peek]");
+      // both boxes move with the sheet, so their difference does not
+      const peek =
+        mark == null
+          ? head.offsetHeight
+          : mark.getBoundingClientRect().bottom -
+            head.getBoundingClientRect().top;
+      el.style.setProperty("--drawer-peek", `${peek}px`);
+    });
     ro.observe(head);
     return () => ro.disconnect();
   }, []);
@@ -347,14 +364,15 @@ export default function Drawer({
           class="drawer-grabber"
           aria-expanded={state !== "closed"}
           aria-controls={contentId}
-          aria-labelledby={titleId}
+          aria-labelledby={titleId ?? slotId}
           aria-label="Panel"
           onClick={() => set(state === "open" ? "closed" : "open")}
         />
         <div class="drawer-header-row">
-          {/* the title (Figma "Drawer header title"): the header slot, and
-              the name of the grabber button */}
-          <div class="drawer-header-title" id={titleId}>
+          {/* the header slot (Figma "Drawer header title", or the counts of
+              the list). It names the grabber button, unless titleId gives
+              one element of it */}
+          <div class="drawer-header-title" id={slotId}>
             {header}
           </div>
           {onClose != null && (
