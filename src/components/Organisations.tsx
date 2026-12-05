@@ -16,13 +16,10 @@ import {
   categoryKey,
   nameMatches,
 } from "../lib/orgs.js";
-import {
-  orgInfo,
-  eventGroups,
-  nearestTo,
-  demoContent,
-} from "../lib/org-info.js";
+import { orgInfo, orgStatus, eventGroups, nearestTo } from "../lib/org-info.js";
+import { settingsVersion } from "../lib/settings.js";
 import Drawer, { type DrawerState } from "./Drawer";
+import { YEAR_FIRST, YEAR_LAST } from "./Timeline";
 import InfoBox from "./InfoBox";
 import Table from "./Table";
 import TextFilter from "./TextFilter";
@@ -57,16 +54,15 @@ export default function Organisations({
   class?: string;
 }) {
   const drawer = useSignal<DrawerState>("half");
+  // a changed setting (tuning panel) can change the nearest list
+  void settingsVersion.value;
   const selected = selectedOrg.value;
   const points = pointsIn(year.value);
 
-  // the selection SURVIVES years where the org doesn't exist (closed/moved
-  // gaps): the infobox stays with an absent note, so scrubbing across a gap
-  // keeps tracking the organisation. Absence = ACTIVITY (closed/moved/not
-  // yet founded), not geocoding — a few active orgs have unmapped addresses
-  // and must not be declared "not present".
-  const active =
-    selected != null && organisationsIn(year.value).includes(selected);
+  // the selection SURVIVES years where the org doesn't exist (closed years,
+  // gaps, before the first mention): the infobox stays and its status line
+  // says where the organisation stands, so scrubbing across a gap keeps
+  // tracking it (org-info.js orgStatus)
 
   // follow the selected organisation through time: scrubbing the year pans
   // the map to its address of that year whenever it moved, so relocations
@@ -121,7 +117,6 @@ export default function Organisations({
   };
 
   if (info != null) {
-    const demo = demoContent(info.id); // TODO remove: Afghanistan-only mock
     return (
       <Drawer
         state={drawer.value}
@@ -137,18 +132,19 @@ export default function Organisations({
       >
         <InfoBox
           info={info}
+          status={orgStatus(info.id, year.value)!}
           groups={eventGroups(info.history)}
           nearest={nearestTo(info.id, year.value, {
             cats: categories.value,
-            query: query.value,
           })}
-          absentYear={active ? null : year.value}
           onSelectNearest={selectRow}
           onHoverNearest={hoverRow}
           onJump={() => (drawer.value = "open")}
-          about={demo?.about}
-          photo={demo?.photo}
-          url={demo?.url}
+          yearAction={(y) =>
+            y >= YEAR_FIRST && y <= YEAR_LAST
+              ? () => (year.value = y)
+              : undefined
+          }
         />
       </Drawer>
     );

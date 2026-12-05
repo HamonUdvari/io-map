@@ -6,7 +6,14 @@ const meta = {
   component: TimelineEntry,
   // the category-tinted infobox surface, at the drawer's card width
   decorators: [
-    (Story) => <ul class="max-w-[24.375rem] bg-io-pr-500 p-2">{Story()}</ul>,
+    (Story) => (
+      <ul
+        class="timeline-entries max-w-[24.375rem] bg-io-pr-500 py-2"
+        role="list"
+      >
+        {Story()}
+      </ul>
+    ),
   ],
 } satisfies Meta<typeof TimelineEntry>;
 
@@ -14,10 +21,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // Afghanistan's real 1936 first mention + the regrouped 1983 double event —
-// edit the args to explore titled/untitled events, sources, plain-text refs.
+// edit the args to explore titled and untitled events. The year is a button,
+// as in the infobox: a click shows the map in that year.
 export const Interactive: Story = {
   args: {
     year: 1936,
+    onSelect: () => {},
     events: [
       {
         title: null,
@@ -27,24 +36,19 @@ export const Interactive: Story = {
           "on Disarmament in 1932. The delegation was in contact with the " +
           "League Secretariat. However, there was no permanent delegation " +
           "before according to CH authorities",
-        sources: [
-          {
-            label: "UN Archives",
-            href: "https://archives.ungeneva.org/communications-with-the-government-of-afghanistan",
-          },
-          { label: "B1936_jan" },
-        ],
       },
       {
         title: "Address changed to 23, Avenue de Beau-Séjour",
         note: "In September 1937",
-        sources: [
-          {
-            label: "UN Archives",
-            href: "https://archives.ungeneva.org/",
-          },
-        ],
       },
     ],
+  },
+};
+
+// A year outside the range of the year slider has no action: plain text.
+export const PlainYear: Story = {
+  args: {
+    year: 1919,
+    events: [{ title: "Established in Geneva", note: null }],
   },
 };
