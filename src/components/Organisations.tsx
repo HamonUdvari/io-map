@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useId, useRef } from "preact/hooks";
 import { useSignal } from "@preact/signals";
 import clsx from "clsx";
 import {
@@ -10,12 +10,7 @@ import {
   hoveredOrg,
   centerOn,
 } from "../lib/state.js";
-import {
-  pointsIn,
-  organisationsIn,
-  categoryKey,
-  nameMatches,
-} from "../lib/orgs.js";
+import { pointsIn, presentIn, categoryKey, nameMatches } from "../lib/orgs.js";
 import { orgInfo, orgStatus, eventGroups, nearestTo } from "../lib/org-info.js";
 import { settingsVersion } from "../lib/settings.js";
 import Drawer, { type DrawerState } from "./Drawer";
@@ -23,6 +18,8 @@ import { YEAR_FIRST, YEAR_LAST } from "./Timeline";
 import InfoBox from "./InfoBox";
 import Table from "./Table";
 import TextFilter from "./TextFilter";
+import CategoryCounts from "./CategoryCounts";
+import { CATEGORIES } from "./CategoryFilter";
 
 // static strings — Tailwind's scanner cannot see composed class names
 const TINTS: Record<string, string> = {
@@ -44,6 +41,9 @@ export default function Organisations({
   class?: string;
 }) {
   const drawer = useSignal<DrawerState>("half");
+  // the title of the list is inside the counts: the drawer names its grabber
+  // with this element
+  const listTitleId = useId();
   // a changed setting (tuning panel) can change the nearest list
   void settingsVersion.value;
   const selected = selectedOrg.value;
@@ -155,15 +155,33 @@ export default function Organisations({
     )
     .sort((a: any, b: any) => a.nameEN.localeCompare(b.nameEN));
 
+  // How many organisations the list shows, of all that are present in the
+  // year: for all categories, and for each one. A category that the chips
+  // exclude shows 0 of its total. The totals include the organisations
+  // without a place on the map, which the list cannot show.
+  const present = presentIn(year.value);
+  const inCategory = (rows: any[], id: string) =>
+    rows.filter((d: any) => categoryKey(d) === id).length;
+  const counts = CATEGORIES.map((c) => ({
+    category: c.id,
+    label: c.label,
+    count: inCategory(visible, c.id),
+    total: inCategory(present, c.id),
+  }));
+
   return (
     <Drawer
       state={drawer.value}
       onStateChange={(next) => (drawer.value = next)}
       class={className}
+      titleId={listTitleId}
       header={
-        <span>
-          Organisations ({visible.length}/{organisationsIn(year.value).length})
-        </span>
+        <CategoryCounts
+          title="Organisations"
+          titleId={listTitleId}
+          all={{ count: visible.length, total: present.length }}
+          counts={counts}
+        />
       }
     >
       <div class="org-filter">
