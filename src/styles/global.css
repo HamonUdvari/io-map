@@ -85,6 +85,14 @@
   --color-onprimary: var(--color-io-neutral-950);
 }
 
+/* The box of one row of a list in the drawer: the gap after the dot, the space
+   above and below, and the text size. The rows of the table (.table-item) and
+   the rows of the counts (.category-count) share it, so that their dots,
+   their texts and their heights are the same. */
+@utility list-row {
+  @apply flex gap-2 py-1.5 text-io-base;
+}
+
 @utility text-io-sm {
   @apply text-io-sm-base leading-io-sm-base;
 }
@@ -370,14 +378,19 @@
   }
 
   /* The drawer (Figma "Drawer"): non-modal bottom sheet, three
-     detents — closed (header peek), half (header + ~5 table rows, the default
-     so mobile shows what is inside), open. The grid places the END state
-     (expanded, filling the row under the nav); the other detents slide down
-     via translate-y. */
+     detents — closed (header peek), half (the default, so mobile shows what
+     is inside), open. The grid places the END state (expanded, filling the
+     row under the nav); the other detents slide down via translate-y. */
   .drawer {
+    /* the closed sheet: the header, or its heading row (Drawer measures it
+       and sets this variable) */
     --drawer-peek: calc(var(--spacing) * 12); /* 48px — the header strip */
-    /* TODO(design): half detent — header + about five table rows */
-    --drawer-half: 14rem; /* 224px */
+    /* The half detent: the header of the list with its counts, and no more.
+       The sheet thus rests at the end of the counts, before the search
+       field: 20px for the grabber and the space below it, and five rows of
+       32px. One fixed value for the list and for an open organisation: the
+       sheet does not move when the content changes. */
+    --drawer-half: 11.25rem; /* 180px */
 
     /* the page overlay is pointer-events-none — re-enable, like .nav */
     @apply pointer-events-auto;
@@ -468,12 +481,24 @@
       &:has(.drawer-close) {
         @apply pr-0;
       }
+
+      /* the counts of the list: their rows go from edge to edge and bring
+         their own side space */
+      &:has(.category-counts) {
+        @apply px-0;
+      }
     }
 
-    /* the title (Figma "Drawer header title"): the header slot. It takes the
-       free width of the row, so the cross stays at the end */
+    /* the header slot (Figma "Drawer header title"). It takes the free width
+       of the row, so the cross stays at the end */
     .drawer-header-title {
       @apply min-w-0 grow;
+    }
+
+    /* the counts of the list in the header: 8px above the heading row, after
+       the grabber on the sheet and at the top of the desktop panel */
+    .drawer-header .category-counts {
+      @apply pt-2;
     }
 
     /* the close cross (Figma "Drawer/Close"): at the end of the title row,
@@ -499,21 +524,52 @@
     }
   }
 
-  /* TODO(design): interim — title line plus the per-category counts line in
-     the drawer header (the header height also sets the mobile peek height) */
-  .drawer-heading {
-    @apply flex min-w-0 flex-col gap-0.5 py-2;
+  /* How many organisations a list shows, of how many (Figma
+     "CategoryCounts"): a heading row, then one row for each category. */
+  .category-counts {
+    /* The labels stay on one line, so the natural width of a row is the full
+       label (about 390px). Without the containment, that width would be the
+       smallest width of the drawer, and the drawer would be wider than a
+       small phone. */
+    @apply w-full contain-inline-size;
+
+    /* the option "lines" (Figma property lines): a line under each row, from
+       edge to edge, as in the key information of the infobox. The row keeps
+       its height: the line takes its place from the space below the text */
+    &.category-counts-lines .category-count {
+      @apply border-b-(length:--infobox-line-width) border-io-neutral-950;
+      @apply pb-[calc(var(--spacing)*1.5-var(--infobox-line-width))];
+    }
   }
 
-  .category-counts {
-    @apply flex flex-wrap gap-x-3 gap-y-0.5 text-io-sm font-normal;
+  /* One row (Figma "CategoryCounts/ItemBase", the base of the variants of
+     "CategoryCounts/Item"): the dot of the category, the label, and the two
+     numbers at the right. The box of a table row, with the side space of the
+     drawer. The label and the numbers stand on one baseline: their two fonts
+     have different heights, so a centred row would put them 2px apart. The
+     dot is in the middle of the row. This one rule holds the sizes of all
+     rows. */
+  .category-count {
+    @apply list-row items-baseline px-(--drawer-inset);
+    @apply font-normal text-io-neutral-950;
 
-    li {
-      @apply flex items-center gap-1 whitespace-nowrap;
+    /* the heading row: the title of the list. Its numbers are not bold */
+    &.category-count-heading {
+      @apply font-bold;
+    }
+
+    /* The label takes the free width, so the numbers are at the right. It
+       stays on one line: on a narrow phone the longest label ends with an
+       ellipsis. All rows thus keep one height, and with them the header and
+       the place where the sheet rests. The full label is in the text of the
+       page (for a screen reader and for the search), and in the filter
+       chips */
+    .category-count-label {
+      @apply min-w-0 grow truncate;
     }
 
     .category-counts-dot {
-      @apply size-2.5 shrink-0 rounded-full bg-io-neutral-950/75;
+      @apply size-5 shrink-0 self-center rounded-full bg-io-neutral-950/75;
 
       &[data-category="pr"] {
         @apply bg-io-pr-500;
@@ -530,6 +586,24 @@
       &[data-category="special"] {
         @apply bg-io-special-500;
       }
+    }
+  }
+
+  /* The two numbers of a row (Figma "CategoryCounts/Count"). From row to row
+     they stand in columns, with units under units: each number is right
+     aligned, and the total has a column of three figures. The Mono cut,
+     because the trial font has no tabular figures. The slash is grey, with
+     the same space on each side. */
+  .count-pair {
+    @apply flex shrink-0 gap-1 whitespace-nowrap;
+    @apply font-(family-name:--font-alpha-mono) font-normal tracking-[-0.02em];
+
+    .count-slash {
+      @apply text-io-neutral-500;
+    }
+
+    .count-total {
+      @apply min-w-[3ch] text-right;
     }
   }
 
@@ -804,8 +878,8 @@
   }
 
   .table-item {
-    @apply flex items-center gap-2 px-2 py-1.5;
-    @apply text-io-base text-io-neutral-950 odd:bg-io-neutral-100 even:bg-io-neutral-50;
+    @apply list-row items-center px-2;
+    @apply text-io-neutral-950 odd:bg-io-neutral-100 even:bg-io-neutral-50;
 
     /* in the drawer (the list) and in the infobox (the nearest list) a row
        keeps its stripe from edge to edge; its content starts under the title
