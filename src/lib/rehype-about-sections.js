@@ -5,8 +5,8 @@
 // desktop, and keep it in view (src/styles/global.css, the rules .about*).
 // This plugin of the Markdown pipeline makes that markup:
 //
-//   ## Sources          <section class="about-section" id="sources" …>
-//   text                  <h2 class="about-heading" id="sources-title">Sources</h2>
+//   ## Sources          <section class="about-section" id="about-sources" …>
+//   text                  <h2 class="about-heading" id="about-sources-title">Sources</h2>
 //                         <div class="about-text"> text </div>
 //                       </section>
 //
@@ -16,8 +16,10 @@
 // is.
 
 // What the text can have. In Markdown: ## ### ####, paragraphs, - and 1.
-// lists, **bold**, *italic*, [links](…) and line breaks.
-const BLOCKS = new Set(["h2", "h3", "h4", "p", "ul", "ol"]);
+// lists (also a list inside an item), **bold**, _italic_, [links](…) and
+// line breaks.
+const HEADINGS = new Set(["h2", "h3", "h4"]);
+const BLOCKS = new Set([...HEADINGS, "p", "ul", "ol"]);
 const INLINE = new Set(["strong", "em", "a", "br"]);
 const PERMITTED =
   "headings of the levels 2 to 4, paragraphs, lists, bold, italic, links and line breaks";
@@ -25,6 +27,7 @@ const PERMITTED =
 const isElement = (node, name) =>
   node.type === "element" && (name == null || node.tagName === name);
 const isSpace = (node) => node.type === "text" && node.value.trim() === "";
+const isBlock = (node) => isElement(node) && BLOCKS.has(node.tagName);
 const textOf = (node) =>
   node.type === "text"
     ? node.value
@@ -55,18 +58,41 @@ export default function rehypeAboutSections() {
         `${file.path ?? "src/content/about"}: the About text has ${what}. It can have only ${PERMITTED}.`,
       );
     };
+    const name = (node) =>
+      node.type === "element" ? `<${node.tagName}>` : `a ${node.type}`;
 
-    // the text inside a block: text and the permitted inline elements
-    const checkInline = (node) => {
-      if (node.type === "text" || node.type === "comment") return;
-      if (!isElement(node) || !INLINE.has(node.tagName))
-        stop(node.type === "element" ? `<${node.tagName}>` : `a ${node.type}`);
-      node.children.forEach(checkInline);
+    // An address (id) for each heading. All start with "about-": the text is
+    // also in the map page, where a heading "About" or "Map" must not take
+    // the address of another element. Astro keeps an address that is there.
+    const ids = new Set();
+    const idOf = (node) => {
+      let id = `about-${slug(textOf(node)) || "section"}`;
+      while (ids.has(id) || ids.has(`${id}-title`)) id += "-2";
+      ids.add(id);
+      return id;
+    };
+
+    // The text inside a block: text and the permitted inline elements.
+    // A line break of Markdown is <br> and then a line end. The stylesheet
+    // shows a line end as a break (for the breaks that the CMS writes), so
+    // the line end after a <br> goes away: one break, not two.
+    const inline = (children) => {
+      children.forEach((node, i) => {
+        if (node.type === "comment") return;
+        if (node.type === "text") {
+          if (i > 0 && isElement(children[i - 1], "br"))
+            node.value = node.value.replace(/^\r?\n/, "");
+          return;
+        }
+        if (!isElement(node) || !INLINE.has(node.tagName)) stop(name(node));
+        inline(node.children);
+      });
     };
 
     // A list: the stylesheet draws the signs of the items, so the list says
-    // that it is a list (role), and an item always has its text in a
-    // paragraph, as the markup of the page had it before.
+    // that it is a list (role). An item has its text in a paragraph, as the
+    // markup of the page had it before. An item can have more paragraphs
+    // and a list of its own.
     const list = (node) => {
       node.properties = {
         ...node.properties,
@@ -77,36 +103,48 @@ export default function rehypeAboutSections() {
       for (const item of node.children) {
         if (!isElement(item, "li"))
           stop("a list with something that is not an item");
-        const blocks = item.children.filter(
-          (child) => isElement(child) && BLOCKS.has(child.tagName),
-        );
-        if (blocks.length === 0) {
-          item.children.forEach(checkInline);
-          item.children = [element("p", {}, item.children)];
-          continue;
+        const content = [];
+        let run = []; // text and inline elements between two blocks
+        const closeRun = () => {
+          if (run.some((child) => !isSpace(child))) {
+            // no line end at the two ends: it would show as an empty line
+            const first = run[0];
+            const last = run.at(-1);
+            if (first.type === "text") first.value = first.value.trimStart();
+            if (last.type === "text") last.value = last.value.trimEnd();
+            inline(run);
+            content.push(element("p", {}, run));
+          }
+          run = [];
+        };
+        for (const child of item.children) {
+          if (!isBlock(child)) {
+            run.push(child);
+            continue;
+          }
+          closeRun();
+          if (HEADINGS.has(child.tagName)) stop("a heading inside a list");
+          block(child);
+          content.push(child);
         }
-        item.children = item.children.filter((child) => !isSpace(child));
-        item.children.forEach(block);
+        closeRun();
+        item.children = content;
       }
     };
 
     const block = (node) => {
-      if (!isElement(node) || !BLOCKS.has(node.tagName))
-        stop(node.type === "element" ? `<${node.tagName}>` : `a ${node.type}`);
+      if (!isBlock(node)) stop(name(node));
       if (node.tagName === "ul" || node.tagName === "ol") list(node);
-      else node.children.forEach(checkInline);
+      else inline(node.children);
     };
 
     const sections = [];
-    const ids = new Set();
     let text = null; // the children of the div.about-text of the open section
     for (const node of tree.children) {
       if (isSpace(node) || node.type === "comment") continue;
       block(node);
       if (node.tagName === "h2") {
-        let id = slug(textOf(node)) || "section";
-        while (ids.has(id)) id += "-2";
-        ids.add(id);
+        const id = idOf(node);
         node.properties = {
           ...node.properties,
           className: ["about-heading"],
@@ -122,8 +160,12 @@ export default function rehypeAboutSections() {
         );
         continue;
       }
+      if (HEADINGS.has(node.tagName))
+        node.properties = { ...node.properties, id: idOf(node) };
       if (text == null) {
-        // text before the first heading: a section without a heading
+        // Text before the first heading: a section without a heading and
+        // without a number (the stylesheet: .about-section without
+        // .about-heading).
         text = [];
         sections.push(
           element("section", { className: ["about-section"] }, [
