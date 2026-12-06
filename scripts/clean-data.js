@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Cleans the raw CSV extracted from the partners' xlsx (via in2csv) for the site.
-// Usage: in2csv --sheet ALL RevisedDataset.xlsx | node scripts/clean-data.js > docs/data/io-map-v3.csv
+// Usage: in2csv --sheet ALL RevisedDataset.xlsx | node scripts/clean-data.js > docs/data/io-map-v3.source.csv
+// The result is the sheet as the partners sent it. Our corrections are a second step
+// (scripts/correct-data.js), which writes the file that the site runs on.
 // The report of everything it changed or could not resolve goes to stderr.
 import {text} from "node:stream/consumers";
 import {csvParse, csvFormat} from "d3-dsv";
