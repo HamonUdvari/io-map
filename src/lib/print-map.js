@@ -5,7 +5,7 @@
 // Runs in the browser (it needs canvas for the basemap); /print/ is its page and
 // scripts/export-print.js drives it headless.
 import { presentIn } from "./orgs.js";
-import { TONE } from "./tile-tone.js";
+import { SETTINGS } from "./settings.js";
 import { basemapForYear } from "../../docs/lib/geneva-map.js";
 import { groupByCoordinate, stackOffsets } from "../../docs/lib/io-data.js";
 import editions from "../../docs/data/zeitreise-editions.json";
@@ -148,12 +148,14 @@ async function renderBasemap(year, geometry, size, onProgress) {
   const original = await toBlob(canvas);
   const image = ctx.getImageData(0, 0, size, size);
   const px = image.data;
+  // the tone of the site, from the same two settings as the tiles of the map
+  // (tile-tone.js): the lines go to lineTone, the paper to backgroundTone
+  const { lineTone, backgroundTone } = SETTINGS.basemap;
+  const intercept = lineTone;
+  const slope = backgroundTone - lineTone;
   for (let i = 0; i < px.length; i += 4) {
     const gray = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
-    const v = Math.max(
-      0,
-      Math.min(255, TONE.intercept * 255 + TONE.slope * gray),
-    );
+    const v = Math.max(0, Math.min(255, intercept * 255 + slope * gray));
     px[i] = px[i + 1] = px[i + 2] = v;
   }
   ctx.putImageData(image, 0, 0);
