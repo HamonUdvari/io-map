@@ -20,6 +20,7 @@ import {
   filteredPoints,
   categoryKey,
   nameMatches,
+  nearestPresentYear,
 } from "../lib/orgs.js";
 import { orgInfo, orgStatus, eventGroups, nearestTo } from "../lib/org-info.js";
 import { settingsVersion } from "../lib/settings.js";
@@ -127,6 +128,20 @@ export default function Organisations({
     if (point) centerOn([point.long, point.lat]);
   };
 
+  // the name of another entry in the timeline (an entry before or after this
+  // one, issue #68): open it. An entry that is not present in the viewed year
+  // has no marker, so the year changes to the nearest year in which it is
+  // present: its last year for an entry that ended, its first year for one
+  // that comes later.
+  const selectRelated = (id: string) => {
+    const target = nearestPresentYear(id, year.value, YEAR_FIRST, YEAR_LAST);
+    hoveredOrg.value = null;
+    if (target != null) year.value = target;
+    selectedOrg.value = id;
+    const point = pointsIn(year.value).find((d: any) => d.uniqueName === id);
+    if (point) centerOn([point.long, point.lat]);
+  };
+
   if (info != null) {
     return (
       <Drawer
@@ -158,6 +173,8 @@ export default function Organisations({
           })}
           onSelectNearest={selectRow}
           onHoverNearest={hoverRow}
+          onSelectOrg={selectRelated}
+          onHoverOrg={(id) => (hoveredOrg.value = id)}
           onJump={() => (drawer.value = "open")}
           yearAction={(y) =>
             y >= YEAR_FIRST && y <= YEAR_LAST

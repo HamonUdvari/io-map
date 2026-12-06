@@ -758,6 +758,12 @@
 
     .timeline-entry-title {
       @apply text-io-base font-bold;
+
+      /* the name of another entry in a title (an entry before or after this
+         one): a link, so a long name wraps with the sentence */
+      a {
+        @apply underline [text-underline-position:from-font];
+      }
     }
   }
 

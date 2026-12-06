@@ -55,8 +55,24 @@ export const Interactive: StoryObj<{ name: string; year: number }> = {
           groups={eventGroups(info.history)}
           nearest={nearestTo(args.name, args.year)}
           yearAction={(year) => () => updateArgs({ year })}
+          onSelectOrg={(name) => updateArgs({ name })}
         />
       </div>
     );
   },
+};
+
+// An entry that ended in two other entries (issue #68, Figma frame "Mobile:
+// Infobox (PR, split)"). The status says only that it ended. The last entry
+// of the timeline has the split, and each name there opens that entry.
+export const Ended: StoryObj<{ name: string; year: number }> = {
+  ...Interactive,
+  args: { name: "Czechoslovakia", year: 2000 },
+};
+
+// An entry that starts with a merger and ends with a split: the first and
+// the last entry of its timeline have the links.
+export const MergerThenSplit: StoryObj<{ name: string; year: number }> = {
+  ...Interactive,
+  args: { name: "United Arab Republic", year: 1965 },
 };

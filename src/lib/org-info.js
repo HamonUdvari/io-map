@@ -8,9 +8,13 @@ import {
   filteredPoints,
   categoryKey,
   orgStateIn,
+  orgNameIn,
+  relationsOf,
+  RELATION_EVENTS,
 } from "./orgs.js";
 import { CATEGORY_LABELS } from "./categories.js";
 import { SETTINGS } from "./settings.js";
+import { fillSentence, sentenceText } from "./sentences.js";
 import { haversineMeters, formatDistance } from "../../docs/lib/io-data.js";
 
 // literal "no" is the sheet's explicit none placeholder
@@ -103,16 +107,31 @@ export function orgInfo(id, year) {
   };
 }
 
+// A sentence of the information box as plain text, from its template (the
+// templates are settings: src/lib/sentences.js)
+const sentence = (key, values) =>
+  sentenceText(fillSentence(SETTINGS.sentences[key], values));
+
+// The year in which an entry ended in other entries (issue #68): the first
+// link to an entry after it, from its last year on. null: no such link.
+const endYear = (id, last) => {
+  const years = relationsOf(id)
+    .after.filter((d) => d.year >= last)
+    .map((d) => d.year);
+  return years.length > 0 ? Math.min(...years) : null;
+};
+
 // Where the organisation stands in the viewed year: the "Status" row of the
 // infobox ("show if currently closed or not"). `kind` is for styling, `label`
 // the text. The text does not name the viewed year: the row "Year" does. A
 // year in the text is a year of the timeline, and the infobox links it.
 // Follows the map's presence rule (orgs.js orgStateIn).
-// TODO(design): wording.
+// The status is about the viewed year only. It does not name other entries:
+// the timeline has the links to the entries before and after (issue #68).
 /**
  * @param {string} id uniqueName
  * @param {number} year
- * @returns {{kind: "present" | "present-no-address" | "not-yet" | "closed" | "no-information" | "gap", label: string, year: number, first: number, last: number} | null}
+ * @returns {{kind: "present" | "present-no-address" | "not-yet" | "closed" | "ended" | "no-information" | "gap", label: string, year: number, first: number, last: number} | null}
  */
 export function orgStatus(id, year) {
   const history = orgRows(id);
@@ -129,80 +148,145 @@ export function orgStatus(id, year) {
     return {
       ...base,
       kind: located ? "present" : "present-no-address",
-      label: located
-        ? "Present in Geneva"
-        : "Present in Geneva, address not known",
+      label: sentence(located ? "statusPresent" : "statusPresentNoAddress"),
     };
   }
   if (year < first) {
     return {
       ...base,
       kind: "not-yet",
-      label: `Not yet in Geneva, first recorded in ${first}`,
+      label: sentence("statusNotYet", { first }),
     };
   }
   const before = history.filter((d) => d.year <= year).at(-1);
   const after = history.find((d) => d.year > year) ?? null;
+  // the entry ended in other entries: one sentence for a merger, a split and
+  // a succession. Its year is the year of the last entry of the timeline.
+  const end = after == null ? endYear(id, last) : null;
+  if (end != null && year >= end) {
+    return {
+      ...base,
+      kind: "ended",
+      label: sentence("statusEnded", { year: end }),
+    };
+  }
   if (before.event === "closed") {
     return {
       ...base,
       kind: "closed",
       label:
         after != null
-          ? `Closed in ${before.year}, back in ${after.year}`
-          : `Closed in ${before.year}`,
+          ? sentence("statusClosedBack", {
+              year: before.year,
+              back: after.year,
+            })
+          : sentence("statusClosed", { year: before.year }),
     };
   }
   if (after == null) {
     return {
       ...base,
       kind: "no-information",
-      label: `No information after ${before.year}`,
+      label: sentence("statusNoInformation", { year: before.year }),
     };
   }
   return {
     ...base,
     kind: "gap",
-    label: `Not recorded between ${before.year} and ${after.year}`,
+    label: sentence("statusGap", { before: before.year, after: after.year }),
   };
 }
 
-// Humanized event titles (clients: "shouldn't read like a database"); unknown
-// event strings fall through as-is (the sheet has free-text one-offs).
+// Humanized event titles (clients: "shouldn't read like a database"), from
+// the templates of the settings. An unknown event string falls through as it
+// is (the sheet has free-text one-offs).
 // `previous` is the organisation's row before this one, if any.
 const eventTitle = (row, previous) => {
   switch (row.event) {
     case "addressChange":
       return hasContent(addressOf(row))
-        ? `Address changed to ${addressOf(row)}`
-        : "Address changed";
+        ? sentence("eventAddressChange", { address: addressOf(row) })
+        : sentence("eventAddressChangePlain");
     case "representativeChange":
       // the sheet records a vacated seat as a representativeChange to "vacant"
       if (String(row.representativeName).trim().toLowerCase() === "vacant")
-        return "Representation vacant";
+        return sentence("eventRepresentativeVacant");
       return hasContent(row.representativeName)
-        ? `${row.representativeName} named new representative`
-        : "New representative named";
+        ? sentence("eventRepresentativeChange", {
+            representative: row.representativeName,
+          })
+        : sentence("eventRepresentativeChangePlain");
     case "nameChange":
       return previous != null && previous.nameEN !== row.nameEN
-        ? `Renamed ${row.nameEN}`
-        : "Renamed";
+        ? sentence("eventNameChange", { name: row.nameEN })
+        : sentence("eventNameChangePlain");
     case "established":
-      return "Established in Geneva";
+      return sentence("eventEstablished");
     case "reopened":
-      return "Reopened in Geneva";
+      return sentence("eventReopened");
     case "closed":
-      return "Closed";
+      return sentence("eventClosed");
     case "informationUnavailable":
-      return "No address in the sources for this year";
+      return sentence("eventInformationUnavailable");
     default:
       return row.event;
   }
 };
 
+// The sentence of a relation event (issue #68), for the entry that has the
+// event on its rows, and for the entry on the other side of the link.
+const RELATION_SENTENCE = {
+  succeeds: "eventSucceeds",
+  splitFrom: "eventSplitFrom",
+  mergedFrom: "eventMergedFrom",
+  absorbed: "eventAbsorbed",
+};
+const OPPOSITE_SENTENCE = {
+  succeeds: "eventSucceededBy",
+  splitFrom: "eventSplitInto",
+  mergedFrom: "eventMergedInto",
+  absorbed: "eventAbsorbedBy",
+};
+
+// One event of the timeline for the links of one kind: "Split into A and B".
+// `parts` is the title in pieces: text, and each other entry with its
+// identifier, so that its name can be a link. The name is the name that the
+// other entry has in the year of the link.
+const relationEvent = (key, links) => {
+  const names = links.map((d) => ({ id: d.id, name: orgNameIn(d.id, d.year) }));
+  const parts = fillSentence(SETTINGS.sentences[key], { names });
+  // the notes of the rows that have the links (the entry on the other side
+  // of a link has no row for it, so no note)
+  const notes = [...new Set(links.map((d) => d.note).filter(hasContent))];
+  return {
+    title: sentenceText(parts),
+    parts,
+    note: notes.length > 0 ? notes.join(" ") : null,
+  };
+};
+
+// links -> [[key, links]] with one list for each value of `keyOf`, in the
+// order of the first link of each list
+const groupLinks = (links, keyOf) => {
+  const lists = new Map();
+  for (const link of links) {
+    const key = keyOf(link);
+    if (!lists.has(key)) lists.set(key, []);
+    lists.get(key).push(link);
+  }
+  return [...lists.values()];
+};
+
 // The timeline, regrouped by year: same-year rows merge under one heading
 // (e.g. Afghanistan 1983: address + representative change). Rows without an
 // event still appear when they carry a note — the "first mention" case.
+//
+// The links to other entries are events of the timeline, too (issue #68):
+// - the entries before this one: in the year of their row, first in that year
+//   ("Formed by the merger of A and B");
+// - the entries after it: while this entry goes on, in the year of the link.
+//   The links from its last year on are its end: one event for each kind, in
+//   the first of these years ("Split into A and B").
 export function eventGroups(history) {
   const groups = [];
   // the last row of an EARLIER year: a row of the same year (an address
@@ -210,6 +294,8 @@ export function eventGroups(history) {
   let earlier = null;
   history.forEach((row, i) => {
     if (i > 0 && history[i - 1].year < row.year) earlier = history[i - 1];
+    // a link is not the event of one row: two rows make one sentence (below)
+    if (RELATION_EVENTS.includes(row.event)) return;
     const entry = {
       title: hasContent(row.event) ? eventTitle(row, earlier) : null,
       note: hasContent(row.notesEN) ? row.notesEN : null,
@@ -221,6 +307,33 @@ export function eventGroups(history) {
     if (group?.year === row.year) group.events.push(entry);
     else groups.push({ year: row.year, events: [entry] });
   });
+  if (history.length === 0) return groups;
+
+  // the group of a year, made when the timeline has no event in that year
+  const groupOf = (year) => {
+    let at = groups.findIndex((group) => group.year >= year);
+    if (at === -1) at = groups.length;
+    if (groups[at]?.year !== year) groups.splice(at, 0, { year, events: [] });
+    return groups[at];
+  };
+  const byYearThenName = (a, b) => a.year - b.year || (a.id < b.id ? -1 : 1);
+  const { before, after } = relationsOf(history[0].uniqueName);
+  const last = history.at(-1).year;
+
+  for (const links of groupLinks(before, (d) => `${d.year} ${d.event}`))
+    groupOf(links[0].year).events.unshift(
+      relationEvent(RELATION_SENTENCE[links[0].event], links),
+    );
+  const going = after.filter((d) => d.year < last).sort(byYearThenName);
+  for (const links of groupLinks(going, (d) => `${d.year} ${d.event}`))
+    groupOf(links[0].year).events.push(
+      relationEvent(OPPOSITE_SENTENCE[links[0].event], links),
+    );
+  const end = after.filter((d) => d.year >= last).sort(byYearThenName);
+  for (const links of groupLinks(end, (d) => d.event))
+    groupOf(links[0].year).events.push(
+      relationEvent(OPPOSITE_SENTENCE[links[0].event], links),
+    );
   return groups;
 }
 

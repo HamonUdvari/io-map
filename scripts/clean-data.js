@@ -25,10 +25,16 @@ const COLUMNS = new Map([
   ["country", "country"],
   ["representativeName", "representativeName"],
   ["event", "event"],
+  ["eventDetail", "eventDetail"],
   ["notesEN", "notesEN"],
   ["notesFR", "notesFR"],
   ["description", "description"]
 ]);
+
+// Columns that the sheet can lack. The output has them, empty: the corrections
+// (correct-data.js) fill `eventDetail`, and a plain diff of the two files stays
+// readable.
+const OPTIONAL = new Set(["eventDetail"]);
 
 // Free-text columns keep their inner line breaks; every other column is one line.
 const MULTILINE = new Set(["notesEN", "notesFR", "description"]);
@@ -43,6 +49,11 @@ const EVENTS = new Map([
   ["established", "established"],
   ["reopened", "reopened"],
   ["informationunavailable", "informationUnavailable"],
+  // a link to the entry before this one; `eventDetail` holds its uniqueName
+  ["succeeds", "succeeds"],
+  ["splitfrom", "splitFrom"],
+  ["mergedfrom", "mergedFrom"],
+  ["absorbed", "absorbed"],
   ["nochange", ""]
 ]);
 
@@ -84,7 +95,7 @@ const clean = (value, column) =>
 const raw = csvParse(await text(process.stdin));
 
 for (const column of COLUMNS.keys()) {
-  if (!raw.columns.includes(column)) {
+  if (!raw.columns.includes(column) && !OPTIONAL.has(column)) {
     process.stderr.write(`error: expected column ${JSON.stringify(column)} not found in input\n`);
     process.exit(1);
   }

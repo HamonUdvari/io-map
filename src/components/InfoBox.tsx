@@ -33,6 +33,7 @@ export type OrgStatus = {
     | "present-no-address"
     | "not-yet"
     | "closed"
+    | "ended"
     | "no-information"
     | "gap";
   label: string;
@@ -56,6 +57,8 @@ export default function InfoBox({
   onHoverNearest,
   onJump,
   yearAction,
+  onSelectOrg,
+  onHoverOrg,
   photo,
   url,
   class: className,
@@ -77,6 +80,12 @@ export default function InfoBox({
       that year); undefined for a year, or no function at all: the year is
       plain text */
   yearAction?: (year: number) => (() => void) | undefined;
+  /** click on the name of another entry in the timeline (an entry before or
+      after this one): the host opens that entry (identifier = uniqueName) */
+  onSelectOrg?: (id: string) => void;
+  /** the pointer or the focus is on such a name (null: it left): the host
+      shows the marker of that entry, as for a row of Nearest Organisations */
+  onHoverOrg?: (id: string | null) => void;
   photo?: { src: string; alt: string; credit?: string } | null;
   url?: string | null;
   class?: string;
@@ -211,6 +220,8 @@ export default function InfoBox({
               year={group.year}
               events={group.events}
               onSelect={yearAction?.(group.year)}
+              onSelectOrg={onSelectOrg}
+              onHoverOrg={onHoverOrg}
             />
           ))}
         </ul>

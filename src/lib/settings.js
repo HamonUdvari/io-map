@@ -89,6 +89,8 @@ export function parseSetting(field, text) {
   }
   if (field.type === "color")
     return /^#[0-9a-f]{6}$/i.test(text) ? text : undefined;
+  // a sentence: any text that is not empty
+  if (field.type === "text") return text.trim() === "" ? undefined : text;
   if (text === "" || !isFinite(+text)) return undefined;
   const value = field.valueType === "int" ? Math.round(+text) : +text;
   return Math.min(
