@@ -66,17 +66,17 @@ The sources for this project can broadly be divided into two categories: those c
 
 #### Published material
 
-- **The Union of International Associations’ *Yearbook of International Organizations***. Available in the Geneva Graduate Institute Library, we relied most heavily on this corpus to collate the initial dataset, particularly of NGOs and IOs. Beginning in the 1940s and ending in 2009, we extracted all of the information pertaining to organisation names, addresses, and representation in Geneva, proceeding periodically in intervals of 3-5 sources per decade.
-- **The Centre for Research on International Institutions’ *International Geneva Yearbook***. Available in the *Bibliothèque de Genève* and published between 1988-2009, this collection was conceived as a practical handbook for navigating International Geneva, and therefore provides a detailed account of many of its important institutions. Here too, the organisation names, addresses, and representative information was systematically extracted.
-- **The *Annuaire Genevois*.**
-  Available at the *Archives Cantonales de Genève* and published between 1828-1999, these were compiled by private publishing houses and provide granular, street-by-street information about the city. These were primarily utilised to complete missing information in our initial database. Editions between 1952-1970 also included lists of Geneva’s principal non-governmental organisations.
-- **The United Nations *Blue Books***
+- **The Union of International Associations’ _Yearbook of International Organizations_**. Available in the Geneva Graduate Institute Library, we relied most heavily on this corpus to collate the initial dataset, particularly of NGOs and IOs. Beginning in the 1940s and ending in 2009, we extracted all of the information pertaining to organisation names, addresses, and representation in Geneva, proceeding periodically in intervals of 3-5 sources per decade.
+- **The Centre for Research on International Institutions’ _International Geneva Yearbook_**. Available in the _Bibliothèque de Genève_ and published between 1988-2009, this collection was conceived as a practical handbook for navigating International Geneva, and therefore provides a detailed account of many of its important institutions. Here too, the organisation names, addresses, and representative information was systematically extracted.
+- **The _Annuaire Genevois_.**
+  Available at the _Archives Cantonales de Genève_ and published between 1828-1999, these were compiled by private publishing houses and provide granular, street-by-street information about the city. These were primarily utilised to complete missing information in our initial database. Editions between 1952-1970 also included lists of Geneva’s principal non-governmental organisations.
+- **The United Nations _Blue Books_**
   Published from the early days of the UN, a full digital collection exists online from 1953 and official lists are available on-site at the UN archives for preceding years. We initially accessed these at 2-3-year intervals to extract all available address and representative information. We then returned to the interim years to complete any missing information and thus build a highly accurate picture of the permanent representations in Geneva across the period.
-- **The League of Nations *Handbook of International Organizations***
+- **The League of Nations _Handbook of International Organizations_**
   Periodically published by the League of Nations from 1921 to 1938 and digitally available on the UN Geneva Archives platform, these provide information about “unions, associations, institutions, commissions, bureaux” that are international “in their constitution and in their sources of financial support.” The handbooks were not published yearly and were based on information shared by the organisations themselves. The gaps were mitigated through information triangulation with archives.
-- ***Annuaire international genevois***
+- **_Annuaire international genevois_**
   First published in 1926, this contains a list of international organisations, non-governmental organisations and permanent representatives based in Geneva. It was published by the Permanent Centre of International Information (Centre permanent d’informations internationales) until the end of the 1930s.
-- ***Who’s Who***
+- **_Who’s Who_**
   A digital repository maintained by the International Geneva Portal, this provides the current Geneva addresses of NGOs and IOs. We utilised this to complete our base dataset for the most recent period between 2010-2026.
 
 ## A Note on Accuracy and Consistency
@@ -89,9 +89,9 @@ Firstly, the data accuracy is dependent on information listed in the sources use
 
 #### Maps
 
-We use [this dataset](https://map.geo.admin.ch/#/map?lang=en&center=2500449.94,1117307.66&z=7.538&topic=swisstopo&layers=ch.swisstopo.landeskarte-grau-10;ch.swisstopo.swissimage-product@year=2010;ch.swisstopo.hiks-siegfried@year=1939&bgLayer=ch.swisstopo.pixelkarte-farbe&featureInfo=default&catalogNodes=swisstopo,1392) from *swisstopo* as the base map to represent organisations present in this Geneva canton. The representation of data time stamps—called «journey through time» —in this dataset allows users to interactively explore the evolution of the landscape from 1926 to the present day along with the superimposed organisation dots.
+We use [this dataset](https://map.geo.admin.ch/#/map?lang=en&center=2500449.94,1117307.66&z=7.538&topic=swisstopo&layers=ch.swisstopo.landeskarte-grau-10;ch.swisstopo.swissimage-product@year=2010;ch.swisstopo.hiks-siegfried@year=1939&bgLayer=ch.swisstopo.pixelkarte-farbe&featureInfo=default&catalogNodes=swisstopo,1392) from _swisstopo_ as the base map to represent organisations present in this Geneva canton. The representation of data time stamps—called «journey through time» —in this dataset allows users to interactively explore the evolution of the landscape from 1926 to the present day along with the superimposed organisation dots.
 
-We use [Open Street Maps](https://www.openstreetmap.org/#map=17/46.188027/6.154173) in the backend to verify and mark addresses as dots on the map. In the case of changed streets, buildings and landscape modification, we have marked the most proximate location within \<50 metres. In addresses that showed more than one result, exact map pins have also been triangulated with Google Maps (including street view).
+We use [Open Street Maps](https://www.openstreetmap.org/#map=17/46.188027/6.154173) in the backend to verify and mark addresses as dots on the map. In the case of changed streets, buildings and landscape modification, we have marked the most proximate location within <50 metres. In addresses that showed more than one result, exact map pins have also been triangulated with Google Maps (including street view).
 
 ## About the Team
 
