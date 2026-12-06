@@ -222,7 +222,9 @@ const eventTitle = (row, previous) => {
           })
         : sentence("eventRepresentativeChangePlain");
     case "nameChange":
-      return previous != null && previous.nameEN !== row.nameEN
+      // the names in the language of the page: the sentence shows the new
+      // name only when the name that the page shows is a new one
+      return previous != null && nameOf(previous) !== nameOf(row)
         ? sentence("eventNameChange", { name: nameOf(row) })
         : sentence("eventNameChangePlain");
     case "established":
