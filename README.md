@@ -49,11 +49,16 @@ Demo notebooks, one feature each:
 The site uses the partners' formatted dataset (single-sheet xlsx, sheet `ALL`). The pipeline runs offline; its outputs are committed:
 
 ```sh
-make clean-data XLSX=path/to/dataset.xlsx   # xlsx -> docs/data/io-map-v3.csv (the cleaning report goes to stderr)
+make clean-data XLSX=path/to/dataset.xlsx   # xlsx -> docs/data/io-map-v3.source.csv (the cleaning report goes to stderr), then the corrections
+make correct-data                           # source + docs/data/corrections.csv -> docs/data/io-map-v3.csv (the file that the site runs on)
+make data-diff                              # what the corrections change, as a plain diff
 make geocode                                # addresses -> docs/data/geocode-v3.json (Nominatim, 1 req/s, cached)
 make geocode-audit                          # cross-check against the swisstopo address register -> geocode-audit.csv
 ```
 
+* `docs/data/io-map-v3.source.csv` is the sheet as the partners sent it. Do not edit it, and do not edit `docs/data/io-map-v3.csv`.
+* To correct the data, add a rule with a reason to `docs/data/corrections.csv` and run `make correct-data`. `docs/data/corrections-report.csv` then lists each changed row with its rule and its reason, for the partners.
+* A rule that matches no row stops the step: delete the rule when the partners have corrected the case in their sheet.
 * Unresolved addresses land in `geocode-misses.csv`.
 * To correct a wrong pin, add a line to `docs/data/geocode-overrides.csv` (`addressOSM,lat,lon,note`). The site applies it on top of the cache. Do not edit the cache by hand.
 * `node scripts/geocode-audit.js --apply` writes the register position into the cache where Nominatim found only the street.

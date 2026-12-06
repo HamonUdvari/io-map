@@ -5,6 +5,8 @@ MAPS_CSV := maps.csv
 # The partners' xlsx is not in the repo: pass it with XLSX=path/to/dataset.xlsx
 XLSX ?=
 SHEET ?= ALL
+# The sheet as the partners sent it (cleaned), and the file that the site runs on
+SOURCE_CSV := docs/data/io-map-v3.source.csv
 DATA_CSV := docs/data/io-map-v3.csv
 
 dl-maps:
@@ -12,7 +14,7 @@ dl-maps:
 	@mkdir -p assets
 	@csvcut -c filename,imageLink $(MAPS_CSV) | csvformat -TE | awk -F'\t' '{print "wget -O assets/"$$1" "$$2}' | bash
 
-# Data pipeline: xlsx -> clean CSV -> geocode cache -> audit.
+# Data pipeline: xlsx -> clean source CSV -> our corrections -> geocode cache -> audit.
 # io-map-v2.csv and geocode-v2.json are frozen snapshots for the notebooks.
 data: clean-data geocode
 
@@ -20,8 +22,19 @@ data: clean-data geocode
 # reads as archive members.
 clean-data:
 	@test -f "$(XLSX)" || { echo "XLSX not found: '$(XLSX)' (pass XLSX=path/to/dataset.xlsx)"; exit 1; }
-	in2csv --sheet "$(SHEET)" "$(XLSX)" | node scripts/clean-data.js > $(DATA_CSV).tmp
-	mv $(DATA_CSV).tmp $(DATA_CSV)
+	in2csv --sheet "$(SHEET)" "$(XLSX)" | node scripts/clean-data.js > $(SOURCE_CSV).tmp
+	mv $(SOURCE_CSV).tmp $(SOURCE_CSV)
+	node scripts/correct-data.js
+
+# Our corrections on top of the sheet of the partners: source CSV + corrections.csv ->
+# the file that the site runs on, and each changed row with its reason
+# (corrections-report.csv). Never edit the source CSV or the result by hand.
+correct-data:
+	node scripts/correct-data.js
+
+# What the corrections change, as a plain diff (git diff exits 1 when the files differ)
+data-diff:
+	-git --no-pager diff --no-index --word-diff $(SOURCE_CSV) $(DATA_CSV)
 
 # Incremental, 1 request/s against Nominatim; cached addresses are skipped
 geocode:
@@ -42,4 +55,4 @@ zeitreise-editions:
 swisstopo-layers:
 	node scripts/swisstopo-layers.js
 
-.PHONY: dl-maps data clean-data geocode geocode-retry geocode-audit zeitreise-editions swisstopo-layers
+.PHONY: dl-maps data clean-data correct-data data-diff geocode geocode-retry geocode-audit zeitreise-editions swisstopo-layers
