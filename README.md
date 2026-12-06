@@ -27,9 +27,11 @@ Pushes to `main` deploy `dist/` to GitHub Pages via `.github/workflows/deploy.ym
 The team changes the parameters and the words of the site in [Sveltia CMS](https://sveltiacms.app/), without a change of the code (issue #53).
 
 * Address: <https://hamonudvari.github.io/io-map/admin/>. On the dev server: <http://localhost:4321/io-map/admin/index.html> (with `index.html`).
-* The CMS has two entries. An editor cannot add or delete an entry.
+* The CMS has fixed entries. An editor cannot add or delete an entry.
   * **Map parameters** (`src/data/map-settings.json`): clusters and dots, marker style, category colours, nearest organisations, basemap.
   * **Texts** (`src/data/text.en.json`): the label and the short name of each category, and the sentences of the information box.
+  * **Dataset status** (`docs/data/dataset-status.json`): read-only, the result of the last dataset upload.
+* **Assets** has one folder with `dataset.csv`: see "Dataset upload" below.
 * **A save is a publication.** The CMS commits to `main`, and each commit to `main` starts the deploy. The change is online after about 5 minutes.
 * The CMS refuses a value that is not possible: a number out of its range, an empty label, a sentence with a placeholder that it does not have. The build checks the same rules (`src/lib/settings-saved.js`, `src/lib/sentences.js`). If a wrong value comes in by hand, the build stops and the site that is online stays as it is.
 
@@ -46,6 +48,22 @@ Local use, with no sign-in and no commit:
 2. Run `npm run dev` and open <http://localhost:4321/io-map/admin/index.html>.
 3. Select **Work with Local Repository** and choose the folder of this repository.
 4. A save changes the data file on the disk, and the dev server shows the result.
+
+Dataset upload (issue #77):
+
+1. In the CMS, open **Assets** and download `dataset.csv`.
+2. Change it in a spreadsheet program and save it as CSV in UTF-8. The separator can be `,` or `;`.
+3. In the CMS, select the file and use **Replace**.
+4. The workflow `.github/workflows/dataset.yml` runs `scripts/process-upload.js`: clean, our corrections, positions for new addresses, checks, and a build of the site.
+5. If all steps pass, the workflow commits the result and starts the deploy. If a step fails, the data stays as it is. The entry **Dataset status** says what happened and why.
+
+To know:
+
+* A correction rule that does not apply to the new file is skipped and listed in the status. Delete it from `docs/data/corrections.csv` then. `make correct-data` stays strict.
+* A new address gets its position from Nominatim, before our audit (`make geocode-audit`). An address with no result has no marker.
+* The upload is refused when it has less than 90 % of the rows or of the organisations of the last accepted file, a value of `event` or `filterCategory` that the site does not know, a year that is not possible, or more than 300 new addresses.
+* `make process-upload` runs the same steps on the local files, without the position service.
+* To check a file without a publication: run the workflow by hand ("Run workflow") with the switch off.
 
 How it is made:
 
