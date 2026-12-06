@@ -65,13 +65,35 @@ function worldPx([lon, lat], z) {
 
 // The zoom at which `sideKm` on the ground spans `size` px, and the frame's
 // top-left corner in world px at that zoom.
-function frameGeometry({ center, sideKm }, size) {
-  const metersPerPx = (sideKm * 1000) / size;
-  const zoom = Math.log2(
-    (156543.03392 * Math.cos((center[1] * Math.PI) / 180)) / metersPerPx,
-  );
+//
+// With `level` (a tile level of the basemap), the frame is at exactly that
+// level and on whole pixels. The tiles then go into the image as they are,
+// with no resampling: this is the sharpest basemap. The size of the image
+// follows from the level (the scans have real detail up to level 17; level 18
+// is level 17 made larger).
+function frameGeometry({ center, sideKm }, size, level = null) {
+  const metersPerPxAt = (z) =>
+    (156543.03392 * Math.cos((center[1] * Math.PI) / 180)) / 2 ** z;
+  if (level != null) {
+    const exact = Math.round((sideKm * 1000) / metersPerPxAt(level));
+    const [cx, cy] = worldPx(center, level);
+    return {
+      zoom: level,
+      size: exact,
+      left: Math.round(cx - exact / 2),
+      top: Math.round(cy - exact / 2),
+      exact: true,
+    };
+  }
+  const zoom = Math.log2(metersPerPxAt(0) / ((sideKm * 1000) / size));
   const [cx, cy] = worldPx(center, zoom);
-  return { zoom, left: cx - size / 2, top: cy - size / 2 };
+  return {
+    zoom,
+    size,
+    left: cx - size / 2,
+    top: cy - size / 2,
+    exact: false,
+  };
 }
 
 const escapeXml = (s) =>
@@ -101,7 +123,9 @@ const toDataUrl = (blob) =>
 async function renderBasemap(year, geometry, size, onProgress) {
   const layer = basemapForYear(year, { editions, layersData });
   // the next finer tile level, scaled down; a frame within 1 % of a level uses it as is
-  const tileZoom = Math.min(18, Math.ceil(geometry.zoom - 0.01));
+  const tileZoom = geometry.exact
+    ? geometry.zoom
+    : Math.min(18, Math.ceil(geometry.zoom - 0.01));
   const scale = 2 ** (geometry.zoom - tileZoom);
   const tilePx = 256 * scale;
   const x0 = Math.floor(geometry.left / tilePx);
@@ -126,14 +150,22 @@ async function renderBasemap(year, geometry, size, onProgress) {
         const response = await fetch(layer.url(x, y, tileZoom));
         if (!response.ok) throw new Error(`tile ${response.status}`);
         const bitmap = await createImageBitmap(await response.blob());
+        // at an exact level: pixel for pixel, on whole pixels
+        if (geometry.exact)
+          ctx.drawImage(
+            bitmap,
+            x * 256 - geometry.left,
+            y * 256 - geometry.top,
+          );
         // +0.5 px overlap hides the seams of scaled tiles
-        ctx.drawImage(
-          bitmap,
-          x * tilePx - geometry.left,
-          y * tilePx - geometry.top,
-          tilePx + 0.5,
-          tilePx + 0.5,
-        );
+        else
+          ctx.drawImage(
+            bitmap,
+            x * tilePx - geometry.left,
+            y * tilePx - geometry.top,
+            tilePx + 0.5,
+            tilePx + 0.5,
+          );
         bitmap.close();
       } catch {
         missing++; // outside the layer's coverage: stays transparent
@@ -190,17 +222,21 @@ const circle = (dot, r) =>
   `<circle cx="${dot.x.toFixed(1)}" cy="${dot.y.toFixed(1)}" r="${r}"><title>${escapeXml(dot.d.nameEN)}</title></circle>`;
 
 /**
- * @param {{year: number, frame?: string, size?: number, onProgress?: (done: number, total: number) => void}} options
+ * `level`: a tile level of the basemap (16 or 17). The image then has the
+ * size that this level gives, and `size` is not used.
+ * @param {{year: number, frame?: string, size?: number, level?: number | null, onProgress?: (done: number, total: number) => void}} options
  */
 export async function buildPrint({
   year,
   frame = "wide",
-  size = PRINT_PARAMS.size,
+  size: wantedSize = PRINT_PARAMS.size,
+  level = null,
   onProgress,
 }) {
   const P = PRINT_PARAMS;
+  const geometry = frameGeometry(P.frames[frame], wantedSize, level);
+  const size = geometry.size;
   const k = size / P.size; // every px size follows a non-default output size
-  const geometry = frameGeometry(P.frames[frame], size);
   const basemap = await renderBasemap(year, geometry, size, onProgress);
   const { dots, outside, withoutAddress } = placeDots(year, geometry, size);
 
@@ -258,6 +294,7 @@ export async function buildPrint({
     missingTiles: basemap.missing,
     basemapLabel: `${basemap.layer.label} ${basemap.layer.shownYear}`,
     tileZoom: basemap.tileZoom,
+    exactLevel: geometry.exact, // the tiles are in the image as they are
     // self-contained (basemap embedded) and linked (basemap as a file beside it)
     svgEmbedded: svg(await toDataUrl(basemap.dark)),
     svgLinked: svg(`geneva-${year}-${frame}-basemap-dark.png`),

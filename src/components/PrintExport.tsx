@@ -15,6 +15,9 @@ export default function PrintExport() {
   const year = Number(params.get("year") ?? 1927);
   const frame = params.get("frame") ?? "wide";
   const size = Number(params.get("size") ?? PRINT_PARAMS.size);
+  // &level=17: the image at exactly that tile level of the basemap, with no
+  // resampling. Its size follows from the level, and `size` is not used.
+  const level = params.has("level") ? Number(params.get("level")) : null;
 
   const progress = useSignal("Loading the basemap tiles…");
   const result = useSignal<Result | null>(null);
@@ -31,6 +34,7 @@ export default function PrintExport() {
       year,
       frame,
       size,
+      level,
       onProgress: (done: number, total: number) =>
         (progress.value = `Loading the basemap tiles… ${done}/${total}`),
     }).then(
@@ -92,6 +96,9 @@ export default function PrintExport() {
             ))}
           </select>
         </label>
+        {/* a new year or frame keeps the quality of the address */}
+        {level != null && <input type="hidden" name="level" value={level} />}
+        {params.has("size") && <input type="hidden" name="size" value={size} />}
         <button type="submit">Render</button>
       </form>
 
@@ -116,6 +123,7 @@ export default function PrintExport() {
               .join(", ")}
             ). {r.outside} outside the frame, {r.withoutAddress} without
             address. Basemap: {r.basemapLabel}, tile level {r.tileZoom}
+            {r.exactLevel && " (as it is, no resampling)"}
             {r.missingTiles > 0 && `, ${r.missingTiles} tiles missing`}. Output:{" "}
             {r.size} px = {PRINT_PARAMS.inches} in at{" "}
             {Math.round(r.size / PRINT_PARAMS.inches)} dpi.

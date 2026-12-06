@@ -5,6 +5,7 @@
 // Usage: npm run dev   (in another terminal), then
 //        node scripts/export-print.js [--years 1927,1975,2025] [--frames wide,city]
 //                                     [--out working/print] [--base http://localhost:4321/io-map/]
+//                                     [--level 17] [--size 7200]
 // The browser: BROWSER=/path/to/chromium-based-browser (default: Brave on macOS).
 import {mkdirSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
@@ -18,6 +19,12 @@ const years = arg("years", "1927,1975,2025").split(",").map(Number);
 const frames = arg("frames", "wide,city").split(",");
 const out = arg("out", "working/print");
 const base = arg("base", "http://localhost:4321/io-map/");
+// --level 17: the image at exactly that tile level of the basemap, with no
+// resampling (the sharpest basemap; the size follows from the level).
+// --size 7200: another size in px. Without the two: the size of PRINT_PARAMS.
+const level = arg("level", null);
+const size = arg("size", null);
+const quality = (level != null ? `&level=${Number(level)}` : "") + (size != null ? `&size=${Number(size)}` : "");
 const executablePath = process.env.BROWSER ?? "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser";
 
 mkdirSync(out, {recursive: true});
@@ -28,8 +35,9 @@ const summary = [];
 for (const year of years) {
   for (const frame of frames) {
     const page = await context.newPage();
-    await page.goto(`${base}print/?year=${year}&frame=${frame}`, {waitUntil: "domcontentloaded"});
-    await page.waitForSelector("[data-print-ready]", {timeout: 300000});
+    await page.goto(`${base}print/?year=${year}&frame=${frame}${quality}`, {waitUntil: "domcontentloaded"});
+    // a large image has some thousand tiles
+    await page.waitForSelector("[data-print-ready]", {timeout: 1200000});
     const stats = JSON.parse(await page.locator("#print-stats").getAttribute("data-stats"));
     for (const id of ["download-svg", "download-svg-linked", "download-basemap-dark", "download-basemap-original"]) {
       const [download] = await Promise.all([page.waitForEvent("download"), page.click(`#${id}`)]);
