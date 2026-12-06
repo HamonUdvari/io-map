@@ -36,6 +36,12 @@ correct-data:
 data-diff:
 	-git --no-pager diff --no-index --word-diff $(SOURCE_CSV) $(DATA_CSV)
 
+# What the workflow does with an upload of the partners (issue #77), here
+# without the position service: clean, correct (a rule that does not apply is
+# skipped), check. It writes docs/data/dataset-status.json.
+process-upload:
+	node scripts/process-upload.js --no-positions
+
 # Incremental, 1 request/s against Nominatim; cached addresses are skipped
 geocode:
 	node scripts/geocode.js
@@ -75,4 +81,4 @@ print-export:
 	node scripts/export-print.js --years $(PRINT_YEARS) --frames wide --level 16 --out "$(PRINT_OUT)" --base "$(PRINT_BASE)" $(PRINT_FLAGS)
 	node scripts/export-print.js --years $(PRINT_YEARS) --frames centred --level 16 --out "$(PRINT_OUT)" --base "$(PRINT_BASE)" $(PRINT_FLAGS)
 
-.PHONY: dl-maps data clean-data correct-data data-diff geocode geocode-retry geocode-audit zeitreise-editions swisstopo-layers print-export
+.PHONY: dl-maps data clean-data correct-data process-upload data-diff geocode geocode-retry geocode-audit zeitreise-editions swisstopo-layers print-export

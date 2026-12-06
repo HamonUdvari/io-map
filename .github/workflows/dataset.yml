@@ -1,0 +1,121 @@
+name: Dataset upload
+
+# The partners replace docs/data/upload/dataset.csv in the CMS (issue #77).
+# This workflow cleans the file, applies our corrections, gets the positions
+# of new addresses, checks the result and builds the site with it.
+# - All steps pass: it commits the result and starts the deploy.
+# - A step fails: it commits only the status file. The site and its data stay
+#   as they are, and the run is red (GitHub sends a mail to the person who
+#   made the upload).
+# The entry "Dataset status" of the CMS shows the status file in both cases.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/data/upload/**"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Commit the result and start the deploy. Off: only check the file that is in the folder."
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # commit the result and the status
+  actions: write # start the deploy workflow
+
+concurrency:
+  group: dataset-upload
+  cancel-in-progress: false
+
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    env:
+      # a run by hand publishes only when its switch is on
+      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2 # the script reads which file the last commit changed
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Clean, correct, get positions, check
+        id: process
+        env:
+          # optional contact for the operators of the position service
+          GEOCODE_CONTACT: ${{ vars.GEOCODE_CONTACT }}
+        run: |
+          if node scripts/process-upload.js --from-git; then
+            echo "accepted=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "accepted=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A file that passes the checks must also give a site that builds. If
+      # not, put the data back and write the status "Refused".
+      - name: Build the site with the new data
+        id: build
+        if: steps.process.outputs.accepted == 'true'
+        run: |
+          if npm run build; then
+            echo "accepted=true" >> "$GITHUB_OUTPUT"
+          else
+            git checkout -- docs/data
+            git clean -fd docs/data
+            node scripts/process-upload.js --refuse "The site cannot be built with this file. The site team must look at it." || true
+            echo "accepted=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Show the status
+        run: |
+          {
+            echo "## Dataset status"
+            echo '```json'
+            cat docs/data/dataset-status.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Accepted: the data files and the status. Refused: the status only (the
+      # script put the data files back). A push with the token of the workflow
+      # starts no other workflow, so this commit does not start this one again.
+      - name: Commit the result
+        if: env.PUBLISH == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A docs/data
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          if [ "${{ steps.build.outputs.accepted }}" = "true" ]; then
+            git commit -m "chore(data): publish the uploaded dataset"
+          else
+            git commit -m "chore(data): refuse the uploaded dataset"
+          fi
+          # another save in the CMS can come in between: put this commit on top
+          for attempt in 1 2 3 4 5; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "The push failed five times."
+          exit 1
+
+      - name: Start the deploy
+        if: env.PUBLISH == 'true' && steps.build.outputs.accepted == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
+
+      - name: Mark the run as failed when the file was refused
+        if: steps.build.outputs.accepted != 'true'
+        run: |
+          echo "The upload was refused. See the status above."
+          exit 1
