@@ -38,9 +38,10 @@ export const selectedOrg = signal(null);
 export const hoveredOrg = signal(null);
 
 // Pinned organisations (uniqueName), no limit: the partners' "select several
-// individual entries to compare them". While the list is non-empty the map
-// shows the pinned organisations ONLY, whatever the category chips and the
-// name filter say (orgs.js filteredPoints). Empty = normal filtering.
+// individual entries to compare them". A pinned organisation always shows on
+// the map, in addition to the filtered ones: the category chips and the name
+// filter do not hide it (orgs.js filteredPoints). It is its own dot with a
+// dark ring and never goes into a cluster (markers.js).
 /** @type {import("@preact/signals").Signal<string[]>} */
 export const pinnedOrgs = signal([]);
 

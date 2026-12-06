@@ -51,6 +51,7 @@
   --marker-hover-opacity: 75%; /* the same, under the pointer */
   --marker-selected-scale: 1.2; /* the selected marker; also the echo of a list row */
   --marker-selected-ring-width: 2px; /* the dark ring of the selected marker */
+  --marker-pinned-ring-width: 2px; /* the dark ring of a pinned organisation */
 
   /* The line of the information box: the border of the square chips ("In
      this infobox") and the line under each row of the facts. One value, so
@@ -949,6 +950,14 @@
   .table-header {
     @apply bg-io-neutral-50;
   }
+
+    /* A pinned organisation (Figma "Marker", state pinned): a dark ring.
+       It always shows, also when a filter would hide it, and it is never in
+       a cluster. Declared BEFORE the echo and the selection: a pinned marker
+       that is selected gets the scale of the selection too. */
+    &.marker-pinned {
+      @apply stroke-io-neutral-950 stroke-(length:--marker-pinned-ring-width);
+    }
 
   /* TODO(design): interim bar above the list while organisations are pinned */
   .pin-bar {

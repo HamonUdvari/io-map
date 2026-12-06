@@ -348,7 +348,7 @@ function perCategoryIndex(points, options) {
 // redraws from it on every camera move.
 export function attachMarkers(
   map,
-  { year, categories, query, selected, hovered },
+  { year, categories, query, selected, hovered, pinned },
 ) {
   let currentCtx = null; // the live effect's draw context, for the assist path
   let assistedAt = 0; // an assisted tap's synthesized click must not clear
@@ -445,17 +445,20 @@ export function attachMarkers(
   const dispose = effect(() => {
     const sel = selected.value;
     tip.hide(); // the hovered marker may not survive the data change
+    const pins = pinned?.value ?? [];
     const key = JSON.stringify([
       year.value,
       categories.value,
       query.value,
+      pins,
       settingsVersion.value, // the tuning panel (?tune) changed a value
     ]);
     if (data?.key !== key)
       data = {
         key,
         ...markerData(
-          filteredPoints(year.value, categories.value, query.value),
+          filteredPoints(year.value, categories.value, query.value, pins),
+          pins,
         ),
       };
 
@@ -512,9 +515,13 @@ export function attachMarkers(
 }
 
 // What the overlay draws for one set of points: the cluster index, the dots
-// of the spread mode, and the layout of each zoom level (levelLayout fills
-// it).
-function markerData(points) {
+// of the spread mode, the dots of the pinned organisations, and the layout
+// of each zoom level (levelLayout fills it).
+//
+// A pinned organisation never goes into a cluster: in the first view almost
+// all organisations are in clusters, and a pin would be lost there. It is
+// left out of the cluster index and is its own dot at every zoom level.
+function markerData(points, pins = []) {
   // same-address stacks spread apart with deterministic jitter (spread
   // mode); members ride along for the hover tip's shared-address list
   const spread = [];
@@ -522,6 +529,14 @@ function markerData(points) {
     const offsets = stackOffsets(members.length, tuned.jitterRadius);
     members.forEach((d, i) => spread.push({ d, members, off: offsets[i] }));
   }
+  const pinSet = new Set(pins);
+  // below spreadAtZoom: the pinned organisations alone, each at its true
+  // place (the layout moves the clusters away from it)
+  const pinnedDots = points
+    .filter((d) => pinSet.has(d.uniqueName))
+    .map((d) => ({ d, members: [d], off: [0, 0] }));
+  const clusterPoints =
+    pinSet.size > 0 ? points.filter((d) => !pinSet.has(d.uniqueName)) : points;
 
   // per-category counts ride up into the clusters for the color rule
   const options = {
@@ -539,10 +554,10 @@ function markerData(points) {
     },
   };
   const index = tuned.clusterByCategory
-    ? perCategoryIndex(points, options)
-    : new Supercluster(options).load(toFeatures(points));
+    ? perCategoryIndex(clusterPoints, options)
+    : new Supercluster(options).load(toFeatures(clusterPoints));
 
-  return { index, spread, layoutByZ: new Map() };
+  return { index, spread, pinnedDots, pinSet, layoutByZ: new Map() };
 }
 
 // The cluster (if any) holding `name` at this integer zoom — it inherits
@@ -583,11 +598,26 @@ const markerKey = (c) =>
     ? clusterKey(c.properties.cluster_id)
     : orgKey(c.properties.uniqueName);
 
+// A pinned dot keeps its true place in the layout: with this weight, the
+// markers around it move, and it does not.
+const PINNED_WEIGHT = 1e6;
+
 // The markers of one whole zoom level for the layout (marker-layout.js):
 // below spreadAtZoom the clusters and the organisations outside a cluster, at
-// their true place...
-const clusterBodies = (ctx, z) =>
-  ctx.index.getClusters([-180, -85, 180, 85], z).map((c) => {
+// their true place, and the dots of the pinned organisations...
+const clusterBodies = (ctx, z) => [
+  ...ctx.pinnedDots.map(({ d }) => {
+    const [x, y] = worldPx([d.long, d.lat], z);
+    return {
+      id: orgKey(d.uniqueName),
+      x,
+      y,
+      r: tuned.dotRadius,
+      weight: PINNED_WEIGHT,
+      kind: categoryKey(d) ?? "neutral",
+    };
+  }),
+  ...ctx.index.getClusters([-180, -85, 180, 85], z).map((c) => {
     const [x, y] = worldPx(c.geometry.coordinates, z);
     const p = c.properties;
     const kinds = p.cluster ? CATEGORY_ORDER.filter((k) => p[k] > 0) : [];
@@ -605,7 +635,8 @@ const clusterBodies = (ctx, z) =>
           : "cluster"
         : (categoryKey(p) ?? "neutral"),
     };
-  });
+  }),
+];
 // ...and from spreadAtZoom each organisation as a dot. The dots of one
 // address start in their jitter cloud, so the push has a direction for them.
 const dotBodies = (ctx, z) =>
@@ -644,8 +675,18 @@ function levelLayout(ctx, z) {
   return ctx.layoutByZ.get(z);
 }
 
+// The overlay has two layers, so that a dot is always above a cluster: svg
+// paints in the order of the document, and a new cluster circle would else
+// cover a pinned dot that was there before it.
+const layer = (g, name) =>
+  g
+    .selectAll(`g.layer-${name}`)
+    .data([null])
+    .join("g")
+    .attr("class", `layer-${name}`);
+
 function draw(g, { zoomLevel, bbox, project }, ctx) {
-  const { index, spread, map, sel, selected, tip } = ctx;
+  const { index, spread, pinnedDots, pinSet, map, sel, selected, tip } = ctx;
   // table-row hover echo; the selected org's own treatment wins ties
   const hov = ctx.hovered != null ? ctx.hovered.peek() : null;
   const hint = hov !== sel ? hov : null;
@@ -679,7 +720,8 @@ function draw(g, { zoomLevel, bbox, project }, ctx) {
     return [x + dx, y + dy];
   };
 
-  g.selectAll("g.cluster")
+  layer(g, "clusters")
+    .selectAll("g.cluster")
     .data(clusters, markerKey)
     .join((enter) => {
       const gc = enter.append("g").attr("class", "cluster");
@@ -743,13 +785,18 @@ function draw(g, { zoomLevel, bbox, project }, ctx) {
       activate(event.currentTarget, ctx);
     });
 
-  g.selectAll("circle.org")
-    .data(clustered ? [] : spread, (o) => o.d.uniqueName)
+  // the dots: all organisations from spreadAtZoom, and below it only the
+  // pinned ones
+  layer(g, "dots")
+    .selectAll("circle.org")
+    .data(clustered ? pinnedDots : spread, (o) => o.d.uniqueName)
     .join("circle")
     .attr(
       "class",
       (o) =>
         `org ${markerClass(categoryKey(o.d))} cursor-pointer ${
+          pinSet.has(o.d.uniqueName) ? "marker-pinned" : ""
+        } ${
           o.d.uniqueName === sel
             ? "marker-selected"
             : o.d.uniqueName === hint

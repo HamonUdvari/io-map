@@ -123,15 +123,16 @@ export function nameMatches(d, query) {
 }
 
 // The points the map shows: geocoded orgs of the year, narrowed by the
-// category chips and the name filter (shared by markers and zoom-to-fit).
-// Pinned organisations replace the filters: with pins, the map shows exactly
-// the pinned ones. `pins` defaults to the global pin list — read here, inside
-// the caller's effect or render, so callers follow pin changes on their own;
-// pass [] to ignore the pins.
+// category chips and the name filter (shared by markers, zoom-to-fit and the
+// list). Pinned organisations show in addition: the filters do not hide them.
+// `pins` defaults to the global pin list — read here, inside the caller's
+// effect or render, so callers follow pin changes on their own; pass [] to
+// ignore the pins.
 export function filteredPoints(year, cats, query, pins = pinnedOrgs.value) {
-  if (pins.length > 0)
-    return pointsIn(year).filter((d) => pins.includes(d.uniqueName));
-  return pointsIn(year)
-    .filter((d) => cats.length === 0 || cats.includes(categoryKey(d)))
-    .filter((d) => nameMatches(d, query));
+  return pointsIn(year).filter(
+    (d) =>
+      pins.includes(d.uniqueName) ||
+      ((cats.length === 0 || cats.includes(categoryKey(d))) &&
+        nameMatches(d, query)),
+  );
 }

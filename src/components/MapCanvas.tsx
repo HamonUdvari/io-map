@@ -8,6 +8,7 @@ import {
   mapBbox as globalMapBbox,
   selectedOrg as globalSelectedOrg,
   hoveredOrg as globalHoveredOrg,
+  pinnedOrgs,
   zoomCommand,
 } from "../lib/state.js";
 import { filteredPoints } from "../lib/orgs.js";
@@ -260,6 +261,7 @@ export default function MapCanvas({
       query,
       selected,
       hovered,
+      pinned: pinnedOrgs,
     });
     // zoom commands from the state (zoomIn/zoomOut/zoomToFit — buttons come
     // later). Consumed on execution so a remount cannot replay the last one;
