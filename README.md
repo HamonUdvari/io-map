@@ -57,6 +57,23 @@ Two languages (issue #76):
 * The language link keeps the year, the filters, the selection and the pins (`src/lib/state.js`).
 * In the Storybook, the toolbar has a language switch.
 
+Site information (issue #89): what the browser tab, search engines and shared links show.
+
+* **Texts:** the entry **Texts**, group "Site information": the title of the site, the description of the site and of the About page (160 characters at most), in both languages.
+* **Search engines:** the entry **Map parameters**, group "Site", has one switch. Off: each page asks search engines not to list it.
+* **Images:** in **Assets**, the folder "Site images" (`public/meta/`). Each file has a fixed name and size. To change one, select it and use **Replace** with a file of the same size:
+
+  | File | Size | Use |
+  |---|---|---|
+  | `favicon.ico` | 32 × 32 | Browser tab |
+  | `apple-touch-icon.png` | 180 × 180 | Home screen of an iPhone or iPad |
+  | `icon-192.png` | 192 × 192 | Home screen of an Android phone |
+  | `icon-512.png` | 512 × 512 | The same, large |
+  | `share-image.png` | 1200 × 630 | Preview of a shared link |
+
+* The files in the repository are black placeholders until the real images are there.
+* `src/components/Head.astro` writes all of it into each page. `src/lib/site-images.js` has the list of the images; the build stops if a file is missing, and warns if a file has another size. `src/pages/site.webmanifest.js` makes the web manifest.
+
 The About text (issue #80):
 
 * The text is Markdown with no front matter. Each heading of the first level (`##`) starts a numbered section; `###` and `####` are the levels below it.
