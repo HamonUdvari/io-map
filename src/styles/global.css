@@ -77,9 +77,9 @@
   --panel-width: 24.3125rem; /* 389px */
 
   /* The space on the two sides of the title row of the drawer. The content
-     of the drawer uses the same value (the search field, the rows of the
-     list, and the infobox), so that it starts under the title and ends under
-     the close cross. */
+     of the drawer uses the same value (the controls of the list, its rows,
+     and the infobox), so that it starts under the title and ends under the
+     close cross. */
   --drawer-inset: calc(var(--spacing) * 4); /* 16px */
 
   --color-primary: var(--color-io-neutral-50);
@@ -406,8 +406,8 @@
        and sets this variable) */
     --drawer-peek: calc(var(--spacing) * 12); /* 48px — the header strip */
     /* The half detent: the header of the list with its counts, and no more.
-       The sheet thus rests at the end of the counts, before the search
-       field: 20px for the grabber and the space below it, and five rows of
+       The sheet thus rests at the end of the counts, before the section
+       "Showing": 20px for the grabber and the space below it, and five rows of
        32px. One fixed value for the list and for an open organisation: the
        sheet does not move when the content changes. */
     --drawer-half: 11.25rem; /* 180px */
@@ -855,13 +855,42 @@
     }
   }
 
-  /* the filter's slot in the drawer: pinned above the scrolling list, panel
-     background so rows slide under. The field has the colour of the panel,
-     so its edge does not show: what must start under the title is its
-     magnifier. The slot is thus narrower than the inset by the inner space
-     of the field (2 units). */
-  .org-filter {
-    @apply sticky top-0 z-10 bg-io-neutral-50 px-[calc(var(--drawer-inset)-var(--spacing)*2)] py-2;
+  /* The head of a list (Figma "List/Controls"): the heading, the name filter
+     and the tabs on the grey of the table stripes. The grey ground joins
+     the controls to the rows that they act on, apart from the counts above.
+     Pinned above the scrolling list, so the rows slide under it. */
+  .list-controls {
+    @apply sticky top-0 z-10 flex flex-col gap-2 bg-io-neutral-100 px-(--drawer-inset) py-2;
+
+    .list-controls-heading {
+      @apply text-io-base font-bold text-io-neutral-950;
+    }
+  }
+
+  /* A list with no rows (Figma "List/Empty"): a note and its buttons, one
+     below the other, on the same grey ground. The element is always on the
+     page (the status region must be there before its text comes): it has a
+     size only when it holds a note. */
+  .list-empty {
+    @apply flex flex-col gap-2 bg-io-neutral-100;
+
+    &:has(.aside) {
+      @apply px-(--drawer-inset) pb-4;
+    }
+
+    .button-outline {
+      @apply w-full;
+    }
+  }
+
+  /* The end of the pinned list (Figma "List/Footer"): the button "Clear all
+     pins" on the grey ground, after the rows. */
+  .list-footer {
+    @apply flex flex-col bg-io-neutral-100 px-(--drawer-inset) pt-3 pb-4;
+
+    .button-outline {
+      @apply w-full;
+    }
   }
 
   .filter-panel {
@@ -920,6 +949,14 @@
     &.marker-neutral {
       /* categoryless dark dot (Figma node-single-background) */
       @apply bg-io-neutral-950/75 fill-io-neutral-950/75;
+    }
+
+    /* A pinned organisation (Figma "Marker", state pinned): a dark ring.
+       It always shows, also when a filter would hide it, and it is never in
+       a cluster. Declared BEFORE the echo and the selection: a pinned marker
+       that is selected gets the scale of the selection too. */
+    &.marker-pinned {
+      @apply stroke-io-neutral-950 stroke-(length:--marker-pinned-ring-width);
     }
 
     /* TODO(design): interim selected treatment — scale-up plus a dark ring
@@ -1026,6 +1063,11 @@
       }
     }
 
+    &:hover .table-item-pin,
+    &:focus-within .table-item-pin {
+      @apply opacity-100;
+    }
+
     .table-item-right {
       @apply shrink-0 text-io-sm whitespace-nowrap;
     }
@@ -1047,6 +1089,7 @@
     &[aria-pressed="true"] .pin-button-head {
       @apply fill-current;
     }
+  }
 
   /* The two controls at the end of the header of an open organisation: the
      pin and the close cross (Figma "PinButton" kind=circle, "Drawer/Close"

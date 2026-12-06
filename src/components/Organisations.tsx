@@ -12,15 +12,25 @@ import {
   pinnedOrgs,
   togglePin,
   clearPins,
+  zoomToFit,
 } from "../lib/state.js";
-import { pointsIn, presentIn, categoryKey, nameMatches } from "../lib/orgs.js";
+import {
+  pointsIn,
+  presentIn,
+  filteredPoints,
+  categoryKey,
+  nameMatches,
+} from "../lib/orgs.js";
 import { orgInfo, orgStatus, eventGroups, nearestTo } from "../lib/org-info.js";
 import { settingsVersion } from "../lib/settings.js";
 import Drawer, { type DrawerState } from "./Drawer";
 import { YEAR_FIRST, YEAR_LAST } from "./Timeline";
 import InfoBox from "./InfoBox";
+import PinButton from "./PinButton";
 import Table from "./Table";
-import TextFilter from "./TextFilter";
+import ListControls, { type ListTab } from "./ListControls";
+import ListEmpty, { type ListEmptyKind } from "./ListEmpty";
+import ListFooter from "./ListFooter";
 import CategoryCounts from "./CategoryCounts";
 import { CATEGORIES } from "./CategoryFilter";
 
@@ -33,11 +43,12 @@ const TINTS: Record<string, string> = {
 };
 
 // Island: the organisations drawer. Two modes on one Drawer:
-// - no selection: name filter + the table of the organisations the map
-//   shows (year + category + name filters + current viewport), sorted A–Z.
-//   With pinned organisations the table lists THOSE instead (the map shows
-//   only them); typing in the name filter then searches every organisation
-//   of the year, to pin more
+// - no selection: the counts, then the section "Showing": the name filter,
+//   the tabs and the rows. The tab "In view" shows the organisations the map
+//   shows (year + category + name filters + current viewport), sorted A–Z;
+//   a pinned organisation shows in addition, also when a filter would hide
+//   it. The tab "Pinned (n)" shows only the pinned organisations. A list
+//   with no rows shows a note and the buttons that bring rows back.
 // - an organisation selected (marker click): the category-tinted InfoBox;
 //   clicking the map background clears the selection and restores the table
 // `class` reaches the Drawer root — the page passes its grid placement.
@@ -50,6 +61,10 @@ export default function Organisations({
   // the title of the list is inside the counts: the drawer names its grabber
   // with this element
   const listTitleId = useId();
+  // what the list shows: the tab "In view" or the tab "Pinned (n)". The tab
+  // stays when the last pin goes: the list then shows the note about pins
+  const tab = useSignal<ListTab>("in-view");
+  const pins: string[] = pinnedOrgs.value;
   // a changed setting (tuning panel) can change the nearest list
   void settingsVersion.value;
   const selected = selectedOrg.value;
@@ -125,6 +140,14 @@ export default function Organisations({
             {info.name}
           </h2>
         }
+        headerEnd={
+          <PinButton
+            class="drawer-pin"
+            pinned={pins.includes(info.id)}
+            name={info.name}
+            onToggle={() => togglePin(info.id)}
+          />
+        }
       >
         <InfoBox
           info={info}
@@ -148,37 +171,56 @@ export default function Organisations({
 
   const cats = categories.value;
   const bbox = mapBbox.value;
-  const pins: string[] = pinnedOrgs.value;
-  const pinning = pins.length > 0;
-  const searching = query.value.trim() !== "";
+  const showPinned = tab.value === "pinned";
   const visible = (
-    pinning
-      ? // pin mode: the pinned organisations, wherever they are on the map;
-        // a name query widens the list to every match, so more can be pinned
-        points.filter((d: any) =>
-          searching ? nameMatches(d, query.value) : pins.includes(d.uniqueName),
+    showPinned
+      ? // only the pinned organisations, wherever they are on the map; the
+        // name filter still narrows them
+        points.filter(
+          (d: any) =>
+            pins.includes(d.uniqueName) && nameMatches(d, query.value),
         )
-      : points
-          .filter(
-            (d: any) => cats.length === 0 || cats.includes(categoryKey(d)),
-          )
-          .filter((d: any) => nameMatches(d, query.value))
-          .filter(
-            (d: any) =>
-              bbox === null ||
-              (d.long >= bbox[0] &&
-                d.lat >= bbox[1] &&
-                d.long <= bbox[2] &&
-                d.lat <= bbox[3]),
-          )
+      : // what the map shows in its area: the filtered organisations, and
+        // the pinned ones in addition
+        filteredPoints(year.value, cats, query.value, pins).filter(
+          (d: any) =>
+            bbox === null ||
+            (d.long >= bbox[0] &&
+              d.lat >= bbox[1] &&
+              d.long <= bbox[2] &&
+              d.lat <= bbox[3]),
+        )
   ).sort((a: any, b: any) => a.nameEN.localeCompare(b.nameEN));
-  // pinned organisations without a map point this year (not present, or no
-  // known address) stay in the list, so a pin does not vanish while the
-  // year moves
-  const absentPins =
-    pinning && !searching
-      ? pins.filter((id) => !points.some((d: any) => d.uniqueName === id))
-      : [];
+  // "Pinned (n)": a pinned organisation without a map point this year (not
+  // present, or no known address) stays in the list, so a pin does not go
+  // away while the year moves
+  const absentPins = showPinned
+    ? pins.filter((id) => !points.some((d: any) => d.uniqueName === id))
+    : [];
+  const rows = [
+    ...visible.map((d: any) => ({
+      id: d.uniqueName,
+      name: d.nameEN,
+      category: categoryKey(d),
+      pinned: pins.includes(d.uniqueName),
+    })),
+    ...absentPins.map((id) => ({
+      id,
+      name: id,
+      pinned: true,
+      right: `not on the map in ${year.value}`,
+    })),
+  ];
+  // why the list has no rows; null when it has rows
+  let empty: ListEmptyKind | null = null;
+  if (rows.length === 0 && !showPinned) empty = "in-view";
+  if (rows.length === 0 && showPinned && pins.length === 0) empty = "pinned";
+  if (rows.length === 0 && showPinned && pins.length > 0)
+    empty = "pinned-filtered";
+  const clearFilters = () => {
+    query.value = "";
+    categories.value = [];
+  };
 
   // How many organisations the list shows, of all that are present in the
   // year: for all categories, and for each one. A category that the chips
@@ -209,43 +251,25 @@ export default function Organisations({
         />
       }
     >
-      <div class="org-filter">
-        <TextFilter
-          value={query.value}
-          onInput={(next) => (query.value = next)}
-        />
-      </div>
-      {pinning && (
-        // TODO(design): interim pin bar
-        <p class="pin-bar">
-          <span>
-            {pins.length} pinned — the map shows only{" "}
-            {pins.length === 1 ? "this organisation" : "these organisations"}
-          </span>
-          <button type="button" onClick={clearPins}>
-            Clear
-          </button>
-        </p>
-      )}
+      <ListControls
+        query={query.value}
+        onQuery={(next) => (query.value = next)}
+        tab={tab.value}
+        onTab={(next) => (tab.value = next)}
+        pinnedCount={pins.length}
+      />
       <Table
-        items={[
-          ...visible.map((d: any) => ({
-            id: d.uniqueName,
-            name: d.nameEN,
-            category: categoryKey(d),
-            pinned: pins.includes(d.uniqueName),
-          })),
-          ...absentPins.map((id) => ({
-            id,
-            name: id,
-            pinned: true,
-            right: `not on the map in ${year.value}`,
-          })),
-        ]}
+        items={rows}
         onSelect={selectRow}
         onHover={hoverRow}
         onTogglePin={(row) => togglePin(row.id ?? row.name)}
       />
+      <ListEmpty
+        kind={empty}
+        onZoomToResults={zoomToFit}
+        onClearFilters={clearFilters}
+      />
+      {showPinned && pins.length > 0 && <ListFooter onClearPins={clearPins} />}
     </Drawer>
   );
 }
