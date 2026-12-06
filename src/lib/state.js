@@ -69,6 +69,12 @@ if (typeof sessionStorage !== "undefined") {
   document.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
     if (event.target.closest("a[data-keep-state]") == null) return;
+    // A click with a modifier key or another button opens the link in a new
+    // tab or window. This tab stays, so it must not save a state that it
+    // would take at its next load.
+    if (event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
     try {
       sessionStorage.setItem(
         KEPT,

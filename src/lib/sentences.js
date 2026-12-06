@@ -8,7 +8,6 @@
 // the build when a saved template has a placeholder that does not exist.
 // It has no browser code: the map page runs it at build time, too.
 import saved from "../data/text.en.json";
-import savedFr from "../data/text.fr.json";
 
 // The placeholders of each sentence. {names} is a list of other entries: each
 // name is a link, and the list has the commas and the "and" of the language.
@@ -77,14 +76,14 @@ export function sentenceProblems(templates) {
 
 // the saved templates must be correct: this stops the build, and it shows in
 // the dev server and in the Storybook
-for (const [file, templates] of [
-  ["src/data/text.en.json", saved.sentences],
-  ["src/data/text.fr.json", savedFr.sentences],
-]) {
-  const problems = sentenceProblems(templates);
-  if (problems.length > 0)
-    throw new Error(`${file}, group "sentences": ${problems.join("; ")}`);
-}
+// (The file of the default language. The check of all saved texts, in all
+// languages, is in src/lib/settings-saved.js: there a French sentence can be
+// missing, and the English one shows.)
+const problems = sentenceProblems(saved.sentences);
+if (problems.length > 0)
+  throw new Error(
+    `src/data/text.en.json, group "sentences": ${problems.join("; ")}`,
+  );
 
 /**
  * One part of a sentence: plain text, or another entry (a link).

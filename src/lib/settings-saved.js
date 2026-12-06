@@ -116,13 +116,21 @@ const problems = [
 if (problems.length > 0)
   throw new Error(`The saved settings have problems. ${problems.join("; ")}`);
 
-// one group of words in a language: the text of that language, and the text
-// of the default language where that one is missing or empty
+// One group of words in a language: the text of that language, and the text
+// of the default language where that one is missing or empty. A text that
+// can be empty (`optional`) is different: when the file of the language has
+// it empty, it stays empty. So a category can have a short name in English
+// and none in French.
+const OPTIONAL = new Set(
+  SETTINGS_SCHEMA.filter((f) => f.optional).map((f) => f.key),
+);
 const words = (group, language) =>
   Object.fromEntries(
     Object.entries(TEXT[DEFAULT][group]).map(([key, text]) => {
       const own = TEXT[language]?.[group]?.[key];
-      return [key, typeof own === "string" && own.trim() !== "" ? own : text];
+      const use =
+        typeof own === "string" && (own.trim() !== "" || OPTIONAL.has(key));
+      return [key, use ? own : text];
     }),
   );
 

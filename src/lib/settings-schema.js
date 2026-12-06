@@ -38,9 +38,10 @@ import { SENTENCES } from "./sentences.js";
 
 // The groups, in the order of the CMS and of the panel. `file`: the data file
 // that holds the values of the group. `open`: the panel shows the group open
-// at the start. `panel: false`: the group is not in the panel (the many
-// interface texts would make it too long; the address of the page and the CMS
-// can still change them).
+// at the start. `panel: false`: the group is not in the panel, and the address of the
+// page cannot change its values (the many interface texts would make the panel
+// too long, and their short keys are words that a page can use for its own
+// parameters). The CMS changes them.
 export const SETTINGS_GROUPS = [
   {
     group: "markers",

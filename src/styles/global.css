@@ -35,13 +35,17 @@
   /* Category colours (Figma: primary/secondary/tertiary, special). The
      colours are settings: the team changes them in the CMS (issue #53). The
      values are in src/data/map-settings.json, group "colors", and each page
-     writes them as these custom properties (src/lib/settings-css.js). The
-     lines here only give the names, so that the utilities exist (bg-io-pr-500).
-     The grey shows only if a page does not write the values. */
-  --color-io-pr-500: #808080; /* Permanent Representations */
-  --color-io-ngo-500: #808080; /* Non-governmental Organisations */
-  --color-io-io-500: #808080; /* International Organisations */
-  --color-io-special-500: #808080; /* the Graduate Institute and its predecessors */
+     writes them as these custom properties (src/lib/settings-css.js): that
+     rule wins over the lines here.
+     The lines here give the names, so that the utilities exist
+     (bg-io-pr-500), and they are the colours for a browser without
+     color-mix() (before 2023): Tailwind writes the value of a line here as
+     the plain colour before each colour with an opacity. Keep them the same
+     as the first values of the settings. */
+  --color-io-pr-500: #fdc086; /* Permanent Representations */
+  --color-io-ngo-500: #7fc97f; /* Non-governmental Organisations */
+  --color-io-io-500: #beaed4; /* International Organisations */
+  --color-io-special-500: #f0027f; /* the Graduate Institute and its predecessors */
 
   /* The look of a map marker (.marker): five settings of the group
      "markerStyle", written by each page in the same way. Their names:
