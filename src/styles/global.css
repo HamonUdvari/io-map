@@ -763,6 +763,56 @@
     }
   }
 
+  /* Tabs (Figma "Tabs", "Tabs/Item"): choices side by side in one frame with
+     round ends, each with the same width. The frame is a fieldset and each
+     choice is a label with a radio button that is not on the screen. The
+     look comes from the checked input, so the look and the state cannot
+     disagree. 32px high with its line, as the name filter. */
+  .tabs {
+    /* a fieldset is at least as wide as its content: let it shrink */
+    @apply grid min-w-0 auto-cols-fr grid-flow-col;
+    @apply rounded-io-pill border-(length:--infobox-line-width) border-io-neutral-950 bg-io-neutral-50;
+
+    .tabs-item {
+      /* relative: the radio button and the larger target stay inside */
+      @apply relative grid min-h-7.5 cursor-pointer place-items-center px-3 select-none;
+      @apply text-center text-io-base text-io-neutral-950;
+      @apply first-of-type:rounded-s-full last-of-type:rounded-e-full;
+      @apply transition-[background-color,color] duration-100 motion-reduce:transition-none;
+      /* a finger gets a larger target (40px) than the frame */
+      @apply after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''];
+
+      /* a light tint under the pointer, only on a choice that is not
+         selected */
+      @variant hover {
+        &:not(:has(:checked)) {
+          @apply bg-io-neutral-950/10;
+        }
+      }
+
+      /* selected: dark with light text, as the pinned pin */
+      &:has(:checked) {
+        @apply bg-io-neutral-950 text-io-neutral-50;
+      }
+
+      /* the keyboard focus is on the radio button: the ring goes on the
+         choice, above the other choice */
+      &:has(:focus-visible) {
+        @apply z-10 outline-offset-2;
+        outline: auto;
+      }
+
+      /* forced colours (high contrast): the browser replaces the
+         backgrounds, and the selection is only a background. The system
+         colours of a selected item stay. */
+      @variant forced-colors {
+        &:has(:checked) {
+          @apply bg-[SelectedItem] text-[SelectedItemText] [forced-color-adjust:none];
+        }
+      }
+    }
+  }
+
   /* the filter's slot in the drawer: pinned above the scrolling list, panel
      background so rows slide under. The field has the colour of the panel,
      so its edge does not show: what must start under the title is its
