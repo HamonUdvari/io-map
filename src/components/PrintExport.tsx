@@ -39,31 +39,50 @@ export default function PrintExport() {
         (progress.value = `Loading the basemap tiles… ${done}/${total}`),
     }).then(
       (r) => {
-        const base = `geneva-${year}-${frame}`;
+        // The names put the files of one frame together in a folder, then the
+        // three years of one form: geneva-city-veil-1927, -1975, -2025.
+        const ring = `geneva-${frame}-ring-${year}`;
+        const veil = `geneva-${frame}-veil-${year}`;
+        const basemap = `geneva-${frame}-${year}-basemap`;
         const files: [string, string, string, Blob][] = [
+          // the two SVG files link the basemap: small text files, with the
+          // colours in the style block at their start
           [
-            "download-svg",
-            "SVG, basemap embedded",
-            `${base}.svg`,
-            new Blob([r.svgEmbedded], { type: "image/svg+xml" }),
-          ],
-          [
-            "download-svg-linked",
-            "SVG, basemap as a linked file",
-            `${base}-linked.svg`,
+            "download-svg-ring",
+            "SVG, Institute with a ring",
+            `${ring}.svg`,
             new Blob([r.svgLinked], { type: "image/svg+xml" }),
           ],
           [
+            "download-svg-veil",
+            "SVG, Institute in front of a veil",
+            `${veil}.svg`,
+            new Blob([r.svgVeilLinked], { type: "image/svg+xml" }),
+          ],
+          [
             "download-basemap-dark",
-            "Basemap, site tone (PNG)",
-            `${base}-basemap-dark.png`,
+            "Basemap of the two SVG files (PNG): put it in a folder basemap/ beside them",
+            `${basemap}-dark.png`,
             r.basemapDark,
           ],
           [
             "download-basemap-original",
-            "Basemap, original colours (PNG)",
-            `${base}-basemap-original.png`,
+            "Basemap in the colours of swisstopo (PNG)",
+            `${basemap}-original.png`,
             r.basemapOriginal,
+          ],
+          // one large file each, with the basemap inside
+          [
+            "download-svg-ring-embedded",
+            "One file: SVG with a ring, basemap inside",
+            `${ring}-embedded.svg`,
+            new Blob([r.svgEmbedded], { type: "image/svg+xml" }),
+          ],
+          [
+            "download-svg-veil-embedded",
+            "One file: SVG with a veil, basemap inside",
+            `${veil}-embedded.svg`,
+            new Blob([r.svgVeilEmbedded], { type: "image/svg+xml" }),
           ],
         ];
         downloads.value = files.map(([id, label, name, blob]) => {
@@ -113,6 +132,8 @@ export default function PrintExport() {
               ...r,
               svgEmbedded: undefined,
               svgLinked: undefined,
+              svgVeilEmbedded: undefined,
+              svgVeilLinked: undefined,
               basemapDark: undefined,
               basemapOriginal: undefined,
             })}
@@ -140,7 +161,12 @@ export default function PrintExport() {
           <img
             id="print-preview"
             class="print-export-preview"
-            src={downloads.value[0]?.url}
+            // the file with the basemap inside: the link of the other files
+            // does not work from this page
+            src={
+              downloads.value.find((d) => d.id === "download-svg-ring-embedded")
+                ?.url
+            }
             alt={`Map of ${r.year}`}
           />
         </>

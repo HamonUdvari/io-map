@@ -12,7 +12,9 @@ import editions from "../../docs/data/zeitreise-editions.json";
 import layersData from "../../docs/data/swisstopo-layers.json";
 
 // Every knob of the export. Sizes are in output px (3600 px = 12 in at 300 dpi).
-// TODO(design): frame, sizes and colours are first values to react to.
+// The export gives three frames and two forms of the Institute: the partners
+// and their design team choose. The colours are also in the style block of
+// each SVG, where they can change them.
 export const PRINT_PARAMS = {
   size: 3600,
   inches: 12,
@@ -30,7 +32,12 @@ export const PRINT_PARAMS = {
   dotRadius: 14,
   dotStroke: 2.5,
   jitterRadius: 30, // spread of organisations that share one address
+  // the form "ring": the Institute as a larger dot with a ring
   institute: { radius: 30, stroke: 6, ringRadius: 48, ringStroke: 5 },
+  // the form "veil": a layer over the basemap and the other dots, and the
+  // Institute in front of it at the size of the other dots. `fill: null` is
+  // the background tone of the basemap.
+  veil: { fill: null, opacity: 0.6 },
   // draw order = paint order: the most numerous category first, the Institute last
   groups: [
     {
@@ -52,7 +59,7 @@ export const PRINT_PARAMS = {
   instituteGroup: {
     id: "graduate-institute",
     category: "Special Category",
-    fill: "#f0027f", // placeholder — the fourth category has no colour yet
+    fill: "#f0027f", // the colour of the fourth category on the site
   },
   stroke: "#f8f8f8",
   concurrency: 8, // parallel tile requests
@@ -245,13 +252,17 @@ export async function buildPrint({
   const basemap = await renderBasemap(year, geometry, size, onProgress);
   const { dots, outside, withoutAddress } = placeDots(year, geometry, size);
 
+  // a size in output px, with two decimals at most: a vector program shows
+  // the number as it is
+  const px = (value) => +(value * k).toFixed(2);
+
   const counts = {};
   const groups = P.groups.map((group) => {
     const members = dots.filter((o) => o.d.filterCategory === group.category);
     counts[group.id] = members.length;
     return (
-      `  <g id="${group.id}" fill="${group.fill}" stroke="${P.stroke}" stroke-width="${P.dotStroke * k}">\n` +
-      members.map((o) => `    ${circle(o, P.dotRadius * k)}`).join("\n") +
+      `  <g id="${group.id}" class="dots ${group.id}" stroke-width="${px(P.dotStroke)}">\n` +
+      members.map((o) => `    ${circle(o, px(P.dotRadius))}`).join("\n") +
       `\n  </g>`
     );
   });
@@ -259,20 +270,52 @@ export async function buildPrint({
   const institute = dots.filter(
     (o) => o.d.filterCategory === P.instituteGroup.category,
   );
-  counts[P.instituteGroup.id] = institute.length;
+  const id = P.instituteGroup.id;
+  counts[id] = institute.length;
   const I = P.institute;
-  const instituteGroup =
-    `  <g id="${P.instituteGroup.id}">\n` +
-    institute
-      .map(
-        (o) =>
-          `    <g>\n` +
-          `      <circle cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${I.ringRadius * k}" fill="none" stroke="${P.instituteGroup.fill}" stroke-width="${I.ringStroke * k}"/>\n` +
-          `      <circle cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${I.radius * k}" fill="${P.instituteGroup.fill}" stroke="${P.stroke}" stroke-width="${I.stroke * k}"><title>${escapeXml(o.d.nameEN)}</title></circle>\n` +
-          `    </g>`,
-      )
-      .join("\n") +
-    `\n  </g>`;
+  // The Institute has two forms, and each one is a file:
+  // "ring": a larger dot with a ring, on top of the other dots;
+  // "veil": a dot of the same size as the others, in front of a veil that
+  //         covers the basemap and the other dots.
+  const instituteLayers = {
+    ring:
+      `  <g id="${id}">\n` +
+      institute
+        .map(
+          (o) =>
+            `    <g>\n` +
+            `      <circle class="${id}-ring" cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${px(I.ringRadius)}" stroke-width="${px(I.ringStroke)}"/>\n` +
+            `      <circle class="dots ${id}" cx="${o.x.toFixed(1)}" cy="${o.y.toFixed(1)}" r="${px(I.radius)}" stroke-width="${px(I.stroke)}"><title>${escapeXml(o.d.nameEN)}</title></circle>\n` +
+            `    </g>`,
+        )
+        .join("\n") +
+      `\n  </g>`,
+    veil:
+      `  <g id="veil">\n    <rect class="veil" width="${size}" height="${size}"/>\n  </g>\n` +
+      `  <g id="${id}" class="dots ${id}" stroke-width="${px(P.dotStroke)}">\n` +
+      institute.map((o) => `    ${circle(o, px(P.dotRadius))}`).join("\n") +
+      `\n  </g>`,
+  };
+
+  // All colours of the image are in one place: the style block at the start
+  // of the file. A change there changes all dots of a layer. (Plain classes,
+  // no CSS variables: the vector programs do not read variables.)
+  const tone = Math.round(SETTINGS.basemap.backgroundTone * 255);
+  const veilFill = P.veil.fill ?? `rgb(${tone}, ${tone}, ${tone})`;
+  const style = (form) =>
+    `  <style type="text/css">\n` +
+    `    /* The colours of the image. Change them here. */\n` +
+    P.groups.map((g) => `    .${g.id} { fill: ${g.fill}; }\n`).join("") +
+    `    .${id} { fill: ${P.instituteGroup.fill}; }\n` +
+    (form === "ring"
+      ? `    .${id}-ring { fill: none; stroke: ${P.instituteGroup.fill}; }\n`
+      : "") +
+    `    .dots { stroke: ${P.stroke}; }\n` +
+    (form === "veil"
+      ? `    /* the veil between the Institute and all the rest */\n` +
+        `    .veil { fill: ${veilFill}; fill-opacity: ${P.veil.opacity}; }\n`
+      : "") +
+    `  </style>\n`;
 
   const total = dots.length;
   const description =
@@ -280,14 +323,19 @@ export async function buildPrint({
     `Basemap: ${basemap.layer.label}, edition ${basemap.layer.shownYear}, © swisstopo. ` +
     `Frame: ${P.frames[frame].sideKm} km square, centre ${P.frames[frame].center.join(", ")}.`;
 
-  const svg = (href) =>
+  const svg = (href, form) =>
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<svg xmlns="http://www.w3.org/2000/svg" width="${P.inches}in" height="${P.inches}in" viewBox="0 0 ${size} ${size}">\n` +
     `  <title>Mapping Multilateral Geneva — ${year}</title>\n` +
     `  <desc>${escapeXml(description)}</desc>\n` +
+    style(form) +
     `  <g id="basemap">\n    <image width="${size}" height="${size}" href="${href}"/>\n  </g>\n` +
-    `${groups.join("\n")}\n${instituteGroup}\n</svg>\n`;
+    `${groups.join("\n")}\n${instituteLayers[form]}\n</svg>\n`;
 
+  const embedded = await toDataUrl(basemap.dark);
+  // the picture of the linked files is in the folder basemap/ beside the SVG
+  // (the same name as the file that the print page offers)
+  const linked = `basemap/geneva-${frame}-${year}-basemap-dark.png`;
   return {
     year,
     frame,
@@ -300,9 +348,12 @@ export async function buildPrint({
     basemapLabel: `${basemap.layer.label} ${basemap.layer.shownYear}`,
     tileZoom: basemap.tileZoom,
     exactLevel: geometry.exact, // the tiles are in the image as they are
-    // self-contained (basemap embedded) and linked (basemap as a file beside it)
-    svgEmbedded: svg(await toDataUrl(basemap.dark)),
-    svgLinked: svg(`geneva-${year}-${frame}-basemap-dark.png`),
+    // self-contained (basemap embedded) and linked (basemap as a file beside
+    // it), for each form of the Institute
+    svgEmbedded: svg(embedded, "ring"),
+    svgLinked: svg(linked, "ring"),
+    svgVeilEmbedded: svg(embedded, "veil"),
+    svgVeilLinked: svg(linked, "veil"),
     basemapDark: basemap.dark,
     basemapOriginal: basemap.original,
   };
