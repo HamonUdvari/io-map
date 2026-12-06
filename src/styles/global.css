@@ -813,6 +813,26 @@
     }
   }
 
+  /* Aside (Figma "Aside"): a note in the flow of the content. An icon, a
+     bold title and a short text on a light card with the corners of the
+     panel. No outline: it is not a control. */
+  .aside {
+    @apply flex items-start gap-2 rounded-io-panel bg-io-neutral-50 p-3;
+    @apply text-io-base text-io-neutral-950;
+
+    .aside-icon {
+      @apply shrink-0;
+    }
+
+    .aside-content {
+      @apply flex min-w-0 grow flex-col gap-0.5;
+    }
+
+    .aside-title {
+      @apply font-bold;
+    }
+  }
+
   /* the filter's slot in the drawer: pinned above the scrolling list, panel
      background so rows slide under. The field has the colour of the panel,
      so its edge does not show: what must start under the title is its
