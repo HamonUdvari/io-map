@@ -29,9 +29,9 @@ The team changes the parameters and the words of the site in [Sveltia CMS](https
 * Address: <https://hamonudvari.github.io/io-map/admin/>. On the dev server: <http://localhost:4321/io-map/admin/index.html> (with `index.html`).
 * The CMS has two entries. An editor cannot add or delete an entry.
   * **Map parameters** (`src/data/map-settings.json`): clusters and dots, marker style, category colours, nearest organisations, basemap.
-  * **Texts** (`src/data/text.en.json`): the label and the short name of each category, and the sentences of the information box.
+  * **Texts** (`src/data/text.en.json` and `src/data/text.fr.json`): the label and the short name of each category, the texts of the interface, the sentences of the information box and the names of the regions. The CMS shows English and French side by side.
 * **A save is a publication.** The CMS commits to `main`, and each commit to `main` starts the deploy. The change is online after about 5 minutes.
-* The CMS refuses a value that is not possible: a number out of its range, an empty label, a sentence with a placeholder that it does not have. The build checks the same rules (`src/lib/settings-saved.js`, `src/lib/sentences.js`). If a wrong value comes in by hand, the build stops and the site that is online stays as it is.
+* The CMS refuses a value that is not possible: a number out of its range, an empty label, a text with a placeholder that it does not have. The build checks the same rules (`src/lib/settings-saved.js`, `src/lib/sentences.js`). If a wrong value comes in by hand, the build stops and the site that is online stays as it is.
 
 Sign-in on the live site:
 
@@ -47,10 +47,20 @@ Local use, with no sign-in and no commit:
 3. Select **Work with Local Repository** and choose the folder of this repository.
 4. A save changes the data file on the disk, and the dev server shows the result.
 
+Two languages (issue #76):
+
+* `/io-map/` is English and `/io-map/fr/` is French; the same for `about/`. One page file makes both (`src/pages/[...lang]/`). The print page is English only.
+* Each page says its language in `<html lang>`. The code reads it in `src/lib/locale.js`, and `t("key")` from `src/lib/i18n.js` gives a text in that language.
+* English is the default language: its text file must be complete. A French text that is missing or empty shows in English.
+* The French page shows `nameFR` and `notesFR` of the dataset where a row has them, and the English value where it does not (`nameOf`, `noteOf` in `src/lib/orgs.js`). The column `description` has no French version.
+* The language link keeps the year, the filters, the selection and the pins (`src/lib/state.js`).
+* In the Storybook, the toolbar has a language switch.
+
 How it is made:
 
 * `src/lib/settings-schema.js` is the one list of the settings. It gives the fields of the CMS (`src/lib/cms-config.js`), the tuning panel (`?tune`) and the check of the saved values.
-* To add a setting: add it to the list, and add its value to the data file of its group. The CMS shows it after the next build.
+* To add a setting: add it to the list, and add its value to the data file of its group (for a text: to the file of each language). The CMS shows it after the next build.
+* To add a text of the interface: add a line to `UI_FIELDS` in the list, add the words to the two text files, and use `t("key")` in the component.
 * `public/admin/index.html` is a static page that loads the newest release of version 5 of the CMS from a CDN. `src/pages/admin/config.json.js` gives it the configuration.
 * The category colours and the look of a marker are CSS custom properties. Each page writes them from the data file (`src/components/Head.astro`, `src/lib/settings-css.js`). The stylesheet keeps only their names.
 
@@ -93,7 +103,7 @@ make geocode-audit                          # cross-check against the swisstopo 
 * A rule that matches no row stops the step: delete the rule when the partners have corrected the case in their sheet.
 * A link between two entries (a succession, a split, a merger) is an event on the entry that follows: `event` is `succeeds`, `splitFrom` or `mergedFrom`, and the column `eventDetail` holds the `uniqueName` of one entry before it. A merger of two is two rows. A fourth event, `absorbed`, is for an entry that takes in another one and goes on under its own identifier. Until the sheet has these rows, the rules with the action `addEvent` add them.
 * `docs/data/relations-check.csv` lists each link with the years of its two entries and the result of a test, for the partners.
-* The sentences of the information box (the titles of the timeline events and the status) are templates in `src/data/text.en.json`, group `sentences`. The team changes them in the CMS (see "Content editor"). A placeholder that a sentence does not have stops the build.
+* The sentences of the information box (the titles of the timeline events and the status) are templates in `src/data/text.en.json` and `src/data/text.fr.json`, group `sentences`. The team changes them in the CMS (see "Content editor"). A placeholder that a sentence does not have stops the build.
 * Unresolved addresses land in `geocode-misses.csv`.
 * To correct a wrong pin, add a line to `docs/data/geocode-overrides.csv` (`addressOSM,lat,lon,note`). The site applies it on top of the cache. Do not edit the cache by hand.
 * `node scripts/geocode-audit.js --apply` writes the register position into the cache where Nominatim found only the street.
