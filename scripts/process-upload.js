@@ -17,7 +17,7 @@
 //
 // Exit 0: accepted, the data files are the new ones. Exit 1: refused, the
 // data files are as before. The status file is written in both cases.
-import {readFileSync, writeFileSync, readdirSync, existsSync, renameSync, rmSync, mkdtempSync} from "node:fs";
+import {readFileSync, writeFileSync, readdirSync, existsSync, renameSync, rmSync, mkdtempSync, mkdirSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -60,14 +60,27 @@ function refuse(problems) {
 }
 
 // --- 1. the uploaded file
-const csvs = existsSync(UPLOAD) ? readdirSync(UPLOAD).filter((name) => name.toLowerCase().endsWith(".csv")) : [];
+const isCsv = (name) => name.toLowerCase().endsWith(".csv");
+const csvs = existsSync(UPLOAD) ? readdirSync(UPLOAD).filter(isCsv) : [];
+// The files of the folder that the last commit added or changed. The CMS
+// makes one commit for each upload, so the last commit is the upload.
 let changed = [];
+let notCsv = [];
 if (args.includes("--from-git")) {
   const diff = spawnSync("git", ["diff", "--name-only", "-z", "--diff-filter=AMR", "HEAD~1", "HEAD", "--", UPLOAD], {encoding: "utf8"});
-  changed = (diff.stdout ?? "").split("\0").filter((path) => path.toLowerCase().endsWith(".csv")).map((path) => path.slice(UPLOAD.length + 1)).filter((name) => csvs.includes(name));
+  const names = (diff.stdout ?? "").split("\0").filter(Boolean).map((path) => path.slice(UPLOAD.length + 1));
+  changed = names.filter((name) => isCsv(name) && csvs.includes(name));
+  notCsv = names.filter((name) => !isCsv(name));
 }
+// A file of another kind (a workbook of a spreadsheet program, for example):
+// the site reads only CSV. Without this test the script takes the old
+// dataset.csv, and the status says "Published" for a file that it did not read.
+if (changed.length === 0 && notCsv.length > 0)
+  refuse([`${notCsv.join(", ")}: this is not a CSV file. In the spreadsheet program, save the sheet with the data as "CSV UTF-8", and use “Replace” on dataset.csv with that file. Delete this file from the folder.`]);
 if (csvs.length === 0) {
-  // someone deleted the file: the last accepted one comes back
+  // Someone deleted the file: the last accepted one comes back. Git keeps
+  // no empty folder, so the folder can be gone, too.
+  mkdirSync(UPLOAD, {recursive: true});
   writeFileSync(TARGET, before.get(SOURCE));
   writeStatus("Refused", "The folder had no CSV file. The last accepted file is back in the folder.", ["Use “Replace” on dataset.csv to give a new file."]);
   process.exit(1);
