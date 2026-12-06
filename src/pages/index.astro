@@ -6,8 +6,7 @@ import CategoryFilters from "../components/CategoryFilters";
 import Organisations from "../components/Organisations";
 import ZoomButtons from "../components/ZoomButtons";
 import Button from "../components/Button";
-
-const about = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/about/`;
+import About from "../components/About.astro";
 ---
 
 <!doctype html>
@@ -33,9 +32,17 @@ const about = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/about/`;
     >
       <nav class="nav">
         <h1 class="nav-title inline-block">
-          <Button href={about} class="">
-            {" "}
-            Mapping Multilateral Geneva{" "}
+          {/* the title opens the About text, in the dialog at the end of
+              the page. The attributes command and commandfor do it with no
+              script (invoker commands) */}
+          <Button
+            type="button"
+            command="show-modal"
+            commandfor="about"
+            aria-haspopup="dialog"
+            aria-label="Mapping Multilateral Geneva: about the project"
+          >
+            Mapping Multilateral Geneva
           </Button>
         </h1>
 
@@ -63,6 +70,34 @@ const about = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/about/`;
       />
     </div>
 
+    {/* The About text, as a layer over the map: a modal dialog that fills
+        the window. The browser makes the map inert below it, keeps the focus
+        inside, closes it on Escape and on the back gesture, and gives the
+        focus back to the title. The map keeps its state. */}
+    <dialog class="about-dialog" id="about" aria-labelledby="about-title">
+      <About dialog />
+    </dialog>
+
+    <script>
+      // Invoker commands (the attributes command and commandfor) open and
+      // close the About dialog with no script. A browser that does not know
+      // them yet gets the same two actions from this listener.
+      if (!("commandForElement" in HTMLButtonElement.prototype)) {
+        document.addEventListener("click", (event) => {
+          const button = (event.target as Element).closest(
+            "button[commandfor]",
+          );
+          if (button == null) return;
+          const target = document.getElementById(
+            button.getAttribute("commandfor") ?? "",
+          );
+          if (!(target instanceof HTMLDialogElement)) return;
+          const command = button.getAttribute("command");
+          if (command === "show-modal" && !target.open) target.showModal();
+          if (command === "close") target.close();
+        });
+      }
+    </script>
     <script>
       // tile cache service worker (public/sw.js): swisstopo tiles persist
       // across visits, so the idle preload accumulates toward the whole
