@@ -15,17 +15,22 @@ export const PALAIS_DES_NATIONS = [6.1408064, 46.2257055];
 // Unit Web-Mercator projection: screen px = transform.apply(unit(lonlat)).
 const unit = d3.geoMercator().scale(1 / (2 * Math.PI)).translate([0, 0]);
 
-export function centerTransform({center, zoom, width = 928, height = 500}) {
+// `rect` is the part of the canvas that frames the target, as [x0, y0, x1, y1] in
+// canvas px (e.g. the area that a side panel leaves free). Default: the whole canvas.
+export function centerTransform({center, zoom, width = 928, height = 500, rect = [0, 0, width, height]}) {
   const k = 256 * 2 ** zoom;
   const [ux, uy] = unit(center);
-  return d3.zoomIdentity.translate(width / 2, height / 2).scale(k).translate(-ux, -uy);
+  return d3.zoomIdentity.translate((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2).scale(k).translate(-ux, -uy);
 }
 
-export function bboxTransform({bbox: [w, s, e, n], pad = 0.85, width = 928, height = 500}) {
+// `wholeLevel` rounds the zoom down to a whole level. The tiles draw at their own
+// size there, so the map is sharp, and the bbox still fits.
+export function bboxTransform({bbox: [w, s, e, n], pad = 0.85, width = 928, height = 500, rect = [0, 0, width, height], wholeLevel = false}) {
   const [x0, y0] = unit([w, n]);
   const [x1, y1] = unit([e, s]);
-  const k = pad * Math.min(width / (x1 - x0), height / (y1 - y0));
-  return d3.zoomIdentity.translate(width / 2, height / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+  let k = pad * Math.min((rect[2] - rect[0]) / (x1 - x0), (rect[3] - rect[1]) / (y1 - y0));
+  if (wholeLevel) k = 256 * 2 ** Math.floor(Math.log2(k / 256));
+  return d3.zoomIdentity.translate((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
 }
 
 // A lon/lat bbox as a d3.zoom translateExtent in unit-projection coordinates,
@@ -64,7 +69,7 @@ function wmtsLayer({label, id, ext, time, shownYear, times}) {
 /** @param {{width?: number, height?: number, center?: number[], zoom?: number,
  *  minZoom?: number, maxZoom?: number, bw?: boolean, extent?: number[] | null,
  *  transform?: any, tileHref?: ((url: string) => Promise<string>) | null,
- *  tileFade?: number}} [options] */
+ *  tileFade?: number, baseZoom?: number | null}} [options] */
 export function createGenevaMap({
   width = 928,
   height = 500,
@@ -76,7 +81,10 @@ export function createGenevaMap({
   extent = null,     // optional lon/lat bbox clamping panning (e.g. GENEVA_BBOX)
   transform = null,  // optional initial transform (pass a zoomState holder's value)
   tileHref = null,   // optional async url -> displayed href (e.g. tone baked into tiles)
-  tileFade = TILE_FADE // ms fade-in per tile; 0 = paint the instant a tile is ready
+  tileFade = TILE_FADE, // ms fade-in per tile; 0 = paint the instant a tile is ready
+  baseZoom = null    // optional (needs `extent`): keep the whole extent loaded at this coarse
+                     // zoom under everything, so a view that grows (zoom-out, fly-to) never
+                     // shows an empty area while its own tiles load
 } = {}) {
   const node = document.createElement("div");
   node.style.position = "relative";
@@ -91,6 +99,7 @@ export function createGenevaMap({
   const gTiles = svg.append("g")
       .attr("pointer-events", "none")
       .style("filter", bw ? "grayscale(1)" : null);
+  const gBase = gTiles.append("g"); // first child: the base level paints under every level
   const overlay = svg.append("g");
 
   const tip = document.createElement("div");
@@ -243,6 +252,47 @@ export function createGenevaMap({
     return lv;
   }
 
+  // The base level: every tile of `extent` at `baseZoom`, for each basemap time shown.
+  // A new time's base fades in over the older ones; they go once it has settled.
+  const bases = []; // oldest first: {timeKey, g, pending}
+  function ensureBase() {
+    if (baseZoom == null || !extent || !layer) return;
+    if (bases.at(-1)?.timeKey === layer.timeKey) return;
+    const [[x0, y0], [x1, y1]] = unitTranslateExtent(extent);
+    const n = 2 ** baseZoom;
+    const tiles = [];
+    for (let x = Math.floor((x0 + 0.5) * n); x <= Math.floor((x1 + 0.5) * n); x++) {
+      for (let y = Math.floor((y0 + 0.5) * n); y <= Math.floor((y1 + 0.5) * n); y++) tiles.push([x, y, baseZoom]);
+    }
+    const base = {timeKey: layer.timeKey, g: gBase.append("g"), pending: tiles.length};
+    bases.push(base);
+    const url = layer.url;
+    const settled = () => {
+      if (--base.pending > 0) return;
+      // complete: every older base is covered now
+      while (bases.length && bases[0] !== base) bases.shift().g.transition().delay(tileFade).remove();
+    };
+    base.g.selectAll("image").data(tiles, d => d).join("image")
+        .style("opacity", 0)
+        .on("load", function() {
+          d3.select(this).transition().duration(tileFade).style("opacity", 1);
+          settled();
+        })
+        .on("error", settled) // outside coverage: stays invisible
+        .each(function(d) {
+          const href = url(...tileWrap(d));
+          if (!tileHref) { d3.select(this).attr("xlink:href", href); return; }
+          requestAnimationFrame(() => {
+            if (!this.isConnected) return;
+            tileHref(href).then(
+              baked => { if (this.isConnected) d3.select(this).attr("xlink:href", baked); },
+              () => { if (this.isConnected) d3.select(this).attr("xlink:href", href); }
+            );
+          });
+        })
+        .call(sel => placeTiles(sel, current));
+  }
+
   const invert = p => unit.invert([(p[0] - current.x) / current.k, (p[1] - current.y) / current.k]);
 
   function helpers() {
@@ -263,21 +313,47 @@ export function createGenevaMap({
     const lv = ensureTiles(t); // (flyTo prefetches via ensureTiles directly, so only render moves currentKey)
     if (lv) currentKey = lv.key;
     for (const l of tileLevels.values()) placeTiles(l.g.selectAll("image"), t);
+    for (const b of bases) placeTiles(b.g.selectAll("image"), t);
     if (lv) pruneLevels(lv.key);
     if (overlayDraw) overlayDraw(overlay, helpers());
     if (renderCb) renderCb(helpers());
   }
 
+  // The viewport of the zoom behavior: the part of the canvas that `extent`
+  // limits, and the centre of a button zoom. resize() can set it (`viewRect`,
+  // [x0, y0, x1, y1] in canvas px). Without it: the whole canvas.
+  let viewRect = null;
+  const viewExtent = () => viewRect
+    ? [[viewRect[0], viewRect[1]], [viewRect[2], viewRect[3]]]
+    : [[0, 0], [width, height]];
+
   const zoomBehavior = d3.zoom()
       .clickDistance(4) // hand drift on a click must not suppress overlay click handlers
       .scaleExtent([256 * 2 ** minZoom, 256 * 2 ** maxZoom])
-      .extent([[0, 0], [width, height]])
+      .extent(viewExtent())
       .on("start", () => { zooming = true; })
       .on("zoom", ({transform: t}) => render(t))
       .on("end", () => { zooming = false; render(current); }); // settle: the covered level prunes the stack
   if (extent) zoomBehavior.translateExtent(unitTranslateExtent(extent));
 
-  svg.call(zoomBehavior).call(zoomBehavior.transform, current);
+  // d3 applies the scale/translate extents to gestures only. Programmatic
+  // transforms (flyTo, resize, the initial view) go through this, so they obey
+  // the same limits: scale clamped around the viewport centre, then panned back in.
+  function clamp(t) {
+    const [k0, k1] = zoomBehavior.scaleExtent();
+    const k = Math.max(k0, Math.min(k1, t.k));
+    const view = viewExtent();
+    if (k !== t.k) {
+      const px = (view[0][0] + view[1][0]) / 2;
+      const py = (view[0][1] + view[1][1]) / 2;
+      const cx = (px - t.x) / t.k;
+      const cy = (py - t.y) / t.k;
+      t = d3.zoomIdentity.translate(px - cx * k, py - cy * k).scale(k);
+    }
+    return zoomBehavior.constrain()(t, view, zoomBehavior.translateExtent());
+  }
+
+  svg.call(zoomBehavior).call(zoomBehavior.transform, clamp(current));
 
   return {
     node,
@@ -288,6 +364,7 @@ export function createGenevaMap({
       if (layer && layer.timeKey === next.timeKey) { layer = next; return; } // e.g. a bw toggle re-ran the apply cell
       layerSeq++;
       layer = next;
+      ensureBase();
       render(current); // the new time's level fades in above the old stack, which prunes once covered
     },
     setBW(on) {
@@ -296,16 +373,47 @@ export function createGenevaMap({
     // Retarget the canvas to a new pixel size (e.g. a fullscreen host on window
     // resize): the viewBox and the tile/zoom extents follow, the geographic
     // center stays centered, and the render refetches tiles for the new extent.
-    resize(w, h) {
-      const t = current;
-      const dx = (w - width) / 2;
-      const dy = (h - height) / 2;
+    // `limits` (optional) sets, in the same step, the limits that follow the
+    // canvas size:
+    // - `viewRect`: see viewExtent. The point at its centre stays at its centre.
+    // - `minZoom`, `extent`: new values for the two options.
+    // - `view` ({center, zoom, rect}): the camera moves there, centred in `rect`
+    //   (default: the view rect).
+    /** @param {number} w @param {number} h
+     *  @param {{viewRect?: number[] | null, minZoom?: number, extent?: number[],
+     *    view?: {center: number[], zoom: number, rect?: number[]} | null} | null} [limits] */
+    resize(w, h, limits = null) {
+      const [[ax0, ay0], [ax1, ay1]] = viewExtent();
       width = w;
       height = h;
+      viewRect = limits?.viewRect ?? null;
+      minZoom = limits?.minZoom ?? minZoom;
+      if (limits?.extent) {
+        extent = limits.extent;
+        zoomBehavior.translateExtent(unitTranslateExtent(extent));
+      }
+      const [[bx0, by0], [bx1, by1]] = viewExtent();
       svg.attr("viewBox", [0, 0, width, height]);
       tile.extent([[0, 0], [width, height]]);
-      zoomBehavior.extent([[0, 0], [width, height]]);
-      svg.call(zoomBehavior.transform, d3.zoomIdentity.translate(t.x + dx, t.y + dy).scale(t.k));
+      zoomBehavior.extent(viewExtent()).scaleExtent([256 * 2 ** minZoom, 256 * 2 ** maxZoom]);
+      const t = limits?.view
+        ? centerTransform({rect: viewRect ?? undefined, ...limits.view, width, height})
+        : d3.zoomIdentity
+            .translate(current.x + (bx0 + bx1 - ax0 - ax1) / 2, current.y + (by0 + by1 - ay0 - ay1) / 2)
+            .scale(current.k);
+      svg.call(zoomBehavior.transform, clamp(t));
+    },
+    // The visible part changed and the canvas did not (a panel or a sheet over
+    // the map moved). The map stays where it is. It moves only as far as the
+    // limits need for the new part, in `duration` ms.
+    /** @param {number[] | null} rect @param {{duration?: number}} [options] */
+    setViewRect(rect, {duration = 0} = {}) {
+      viewRect = rect ?? null;
+      zoomBehavior.extent(viewExtent());
+      const t = clamp(current);
+      if (t.x === current.x && t.y === current.y && t.k === current.k) return;
+      if (duration > 0) svg.transition().duration(duration).call(zoomBehavior.transform, t);
+      else svg.call(zoomBehavior.transform, t);
     },
     setOverlay(drawFn) {
       overlayDraw = drawFn;
@@ -327,15 +435,17 @@ export function createGenevaMap({
       svg.transition().duration(duration).call(zoomBehavior.scaleBy, factor);
     },
     flyTo(target, {duration = 1500} = {}) {
-      const t = target.bbox
-        ? bboxTransform({bbox: target.bbox, pad: target.pad ?? 0.85, width, height})
-        : centerTransform({center: target.center, zoom: target.zoom ?? Math.log2(current.k / 256), width, height});
+      const rect = target.rect ?? [0, 0, width, height];
+      const t = clamp(target.bbox
+        ? bboxTransform({bbox: target.bbox, pad: target.pad ?? 0.85, width, height, rect, wholeLevel: target.wholeLevel})
+        : centerTransform({center: target.center, zoom: target.zoom ?? Math.log2(current.k / 256), width, height, rect}));
       ensureTiles(t); // prefetch: the destination's tiles cover every frame of the fly
       svg.transition().duration(duration).call(zoomBehavior.transform, t);
     },
     project: ll => current.apply(unit(ll)),
     invert,
     zoomLevel: () => Math.log2(current.k / 256),
+    minZoomLevel: () => Math.log2(zoomBehavior.scaleExtent()[0] / 256),
     bbox: () => helpers().bbox,
     transform: () => current,
     levels: () => [...tileLevels.values()].map(lv => ({

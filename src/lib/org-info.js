@@ -2,7 +2,15 @@
 // organisation, derived from the CSV rows (data layer untouched). Ported from
 // the docs/infobox-content.html notebook: the "no"-aware content gate, the
 // display-address-or-OSM fallback, and latest-row-at-year selection.
-import { rows, pointsIn, filteredPoints, categoryKey } from "./orgs.js";
+import {
+  rows,
+  pointsIn,
+  filteredPoints,
+  categoryKey,
+  orgStateIn,
+} from "./orgs.js";
+import { CATEGORY_LABELS } from "./categories.js";
+import { SETTINGS } from "./settings.js";
 import { haversineMeters, formatDistance } from "../../docs/lib/io-data.js";
 
 // literal "no" is the sheet's explicit none placeholder
@@ -29,13 +37,11 @@ const addressOf = (row) =>
     ? row.addressInfoboxDisplay
     : row.addressOSM;
 
-const latestWith = (history, field, year) => {
-  const known = history.filter((d) => d.year <= year && hasContent(d[field]));
-  return known.length ? known.at(-1)[field] : null;
-};
-
-// Header/meta content for one organisation (by uniqueName), as of `year` (fields
-// fall back to the latest known value so a sparse row doesn't blank the meta block).
+// Header/meta content for one organisation (by uniqueName), as of `year`. A
+// field falls back to the latest row that has a value, so a sparse row does
+// not blank the meta block. The year of that row comes with the value
+// (addressYear, representativeYear): the infobox says "last known" when the
+// value is not from the viewed year.
 export function orgInfo(id, year) {
   const history = orgRows(id);
   if (history.length === 0) return null;
@@ -51,27 +57,120 @@ export function orgInfo(id, year) {
         (hasAddress(d.addressInfoboxDisplay) || hasAddress(d.addressOSM)),
     )
     .at(-1);
+  const address = addressRow ? addressOf(addressRow) : null;
+  // a building belongs to an address: the latest one of the rows with this
+  // address, not the building of an address before a move
+  const buildingRow = history
+    .filter(
+      (d) =>
+        d.year <= at &&
+        address != null &&
+        addressOf(d) === address &&
+        hasContent(d.locationBuilding),
+    )
+    .at(-1);
+  const representativeRow = history
+    .filter((d) => d.year <= at && hasContent(d.representativeName))
+    .at(-1);
+  // One uniqueName can hold an organisation and the one before it (the GATT,
+  // then the WTO), each with its description: the latest one up to the
+  // described year. Before the first description: the first.
+  const described = history.filter((d) => hasContent(d.description));
+  const descriptionRow =
+    described.filter((d) => d.year <= at).at(-1) ?? described[0];
   return {
     id,
     name: row.nameEN, // the name carried in the described year
     nameFR: hasContent(row.nameFR) ? row.nameFR : null,
-    category: row.filterCategory,
+    // the label of the category, as on the filter chip; a value without a
+    // category shows as it is in the data
+    category: CATEGORY_LABELS[categoryKey(row)] ?? row.filterCategory,
     key: categoryKey(row),
     prefix: PREFIXES[row.filterCategory] ?? null,
     region: hasContent(row.filterRegion) ? row.filterRegion : null,
-    address: addressRow ? addressOf(addressRow) : null,
-    building: latestWith(history, "locationBuilding", at),
-    representative: latestWith(history, "representativeName", at),
+    address,
+    addressYear: addressRow ? addressRow.year : null,
+    building: buildingRow ? buildingRow.locationBuilding : null,
+    representative: representativeRow
+      ? representativeRow.representativeName
+      : null,
+    representativeYear: representativeRow ? representativeRow.year : null,
     activity: `${history[0].year}–${history.at(-1).year}`,
+    description: descriptionRow ? descriptionRow.description : null,
     at, // the year the meta actually describes (latest row <= viewed year)
     firstYear: history[0].year,
     history,
   };
 }
 
+// Where the organisation stands in the viewed year: the "Status" row of the
+// infobox ("show if currently closed or not"). `kind` is for styling, `label`
+// the text. The text does not name the viewed year: the row "Year" does. A
+// year in the text is a year of the timeline, and the infobox links it.
+// Follows the map's presence rule (orgs.js orgStateIn).
+// TODO(design): wording.
+/**
+ * @param {string} id uniqueName
+ * @param {number} year
+ * @returns {{kind: "present" | "present-no-address" | "not-yet" | "closed" | "no-information" | "gap", label: string, year: number, first: number, last: number} | null}
+ */
+export function orgStatus(id, year) {
+  const history = orgRows(id);
+  if (history.length === 0) return null;
+  const first = history[0].year;
+  const last = history.at(-1).year;
+  const base = { year, first, last };
+  const state = orgStateIn(id, year);
+  if (state != null) {
+    // the same test as the address row of the infobox (orgInfo): the row
+    // of the viewed year has an address text, for the map or for display
+    const located =
+      hasAddress(state.addressInfoboxDisplay) || hasAddress(state.addressOSM);
+    return {
+      ...base,
+      kind: located ? "present" : "present-no-address",
+      label: located
+        ? "Present in Geneva"
+        : "Present in Geneva, address not known",
+    };
+  }
+  if (year < first) {
+    return {
+      ...base,
+      kind: "not-yet",
+      label: `Not yet in Geneva, first recorded in ${first}`,
+    };
+  }
+  const before = history.filter((d) => d.year <= year).at(-1);
+  const after = history.find((d) => d.year > year) ?? null;
+  if (before.event === "closed") {
+    return {
+      ...base,
+      kind: "closed",
+      label:
+        after != null
+          ? `Closed in ${before.year}, back in ${after.year}`
+          : `Closed in ${before.year}`,
+    };
+  }
+  if (after == null) {
+    return {
+      ...base,
+      kind: "no-information",
+      label: `No information after ${before.year}`,
+    };
+  }
+  return {
+    ...base,
+    kind: "gap",
+    label: `Not recorded between ${before.year} and ${after.year}`,
+  };
+}
+
 // Humanized event titles (clients: "shouldn't read like a database"); unknown
 // event strings fall through as-is (the sheet has free-text one-offs).
-const eventTitle = (row) => {
+// `previous` is the organisation's row before this one, if any.
+const eventTitle = (row, previous) => {
   switch (row.event) {
     case "addressChange":
       return hasContent(addressOf(row))
@@ -85,9 +184,9 @@ const eventTitle = (row) => {
         ? `${row.representativeName} named new representative`
         : "New representative named";
     case "nameChange":
-      return "Renamed";
-    case "nameChangeFR":
-      return "French name changed";
+      return previous != null && previous.nameEN !== row.nameEN
+        ? `Renamed ${row.nameEN}`
+        : "Renamed";
     case "established":
       return "Established in Geneva";
     case "reopened":
@@ -101,66 +200,53 @@ const eventTitle = (row) => {
   }
 };
 
-// source1/source2 -> render refs: URLs become labelled links, Blue Book codes
-// stay plain text, "no"/empty drop out.
-const SOURCE_LABELS = [["archives.ungeneva.org", "UN Archives"]];
-
-export function sourceRefs(row) {
-  return [row.source1, row.source2].filter(hasContent).map((s) => {
-    const v = String(s).trim();
-    try {
-      if (/^https?:\/\//.test(v)) {
-        const host = new URL(v).hostname;
-        const label =
-          SOURCE_LABELS.find(([h]) => host.endsWith(h))?.[1] ?? host;
-        return { label, href: v };
-      }
-    } catch {
-      // hand-edited sheet — a malformed URL must not blank the infobox
-    }
-    return { label: v };
-  });
-}
-
 // The timeline, regrouped by year: same-year rows merge under one heading
 // (e.g. Afghanistan 1983: address + representative change). Rows without an
 // event still appear when they carry a note — the "first mention" case.
-// TODO(design): clients eventually want collapsible decade grouping on top.
 export function eventGroups(history) {
   const groups = [];
-  for (const row of history) {
+  // the last row of an EARLIER year: a row of the same year (an address
+  // change next to a name change) already has the new name
+  let earlier = null;
+  history.forEach((row, i) => {
+    if (i > 0 && history[i - 1].year < row.year) earlier = history[i - 1];
     const entry = {
-      title: hasContent(row.event) ? eventTitle(row) : null,
+      title: hasContent(row.event) ? eventTitle(row, earlier) : null,
       note: hasContent(row.notesEN) ? row.notesEN : null,
-      note2: null,
-      sources: sourceRefs(row),
     };
-    // yearly rows with nothing to TELL drop out — deliberately including the
-    // ~34% attestation-only rows (a source but no event/note); listing every
-    // Blue Book attestation would drown the curated timeline. Client call.
-    if (!entry.title && !entry.note && !entry.note2) continue;
+    // yearly rows with nothing to TELL drop out: most rows only attest that
+    // the organisation was there that year
+    if (!entry.title && !entry.note) return;
     const group = groups.at(-1);
     if (group?.year === row.year) group.events.push(entry);
     else groups.push({ year: row.year, events: [entry] });
-  }
+  });
   return groups;
 }
 
-// Nearest organisations for the table (Figma right-side info): every org
-// within `radius` meters — or the `min` closest when the neighbourhood is
-// sparser than that — among the orgs the GLOBAL filters allow (category
-// chips + name query, like the map). The selected org itself anchors from
-// the unfiltered set, so filters never orphan it. "same addr." under a
-// metre.
+// Nearest organisations for the table (Figma right-side info): the orgs
+// within `radius` meters, nearest first, at most `max` of them. The quarter
+// of the Place des Nations has more than 100 orgs within 500 m. When the
+// neighbourhood is sparser than `min`: the `min` closest. `radius` and `max`
+// are settings (group "nearest" in src/data/map-settings.json).
+// The list follows the category chips, like the map. It does not follow the
+// name filter: a name that found the org must not empty its neighbourhood.
+// The selected org itself anchors from the unfiltered set, so the chips
+// never orphan it. "same addr." under a metre.
 /**
  * @param {string} id uniqueName
  * @param {number} year
- * @param {{cats?: string[], query?: string, radius?: number, min?: number}} [options]
+ * @param {{cats?: string[], radius?: number, min?: number, max?: number}} [options]
  */
 export function nearestTo(
   id,
   year,
-  { cats = [], query = "", radius = 500, min = 5 } = {},
+  {
+    cats = [],
+    radius = SETTINGS.nearest.nearestRadius,
+    min = 5,
+    max = SETTINGS.nearest.nearestMax,
+  } = {},
 ) {
   const self = pointsIn(year).find((d) => d.uniqueName === id);
   if (!self) return [];
@@ -168,7 +254,7 @@ export function nearestTo(
   // full all-pairs map, too slow to run per render during a year drag
   // the neighbourhood ignores the pins: it answers "what is around", not
   // "which of my pinned organisations are around"
-  const sorted = filteredPoints(year, cats, query, [])
+  const sorted = filteredPoints(year, cats, "", [])
     .filter((d) => d.uniqueName !== id)
     .map((point) => ({
       point,
@@ -179,35 +265,12 @@ export function nearestTo(
         a.meters - b.meters || (a.point.nameEN < b.point.nameEN ? -1 : 1),
     );
   const within = sorted.filter((n) => n.meters <= radius);
-  return (within.length >= min ? within : sorted.slice(0, min)).map(
-    ({ point, meters }) => ({
-      id: point.uniqueName,
-      name: point.nameEN,
-      category: categoryKey(point),
-      right: meters < 1 ? "same addr." : formatDistance(meters),
-    }),
-  );
-}
-
-// TODO remove: demo-only infobox content for Afghanistan until the client
-// columns (descriptions, contemporary web links, photos + credits) land.
-const DEMO_CONTENT = {
-  Afghanistan: {
-    about:
-      "Afghanistan maintained a permanent delegation to the League of " +
-      "Nations in Geneva from 1936, opened in the wake of the Conference " +
-      "on Disarmament. Closed at the outbreak of the Second World War, " +
-      "the representation returned to Geneva in 1983 and remained active " +
-      "through the United Nations era.",
-    photo: {
-      src: "https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Palais_des_nations.jpg/960px-Palais_des_nations.jpg",
-      alt: "Palais des Nations, Geneva",
-      credit: "Photo: Wikimedia Commons, CC BY-SA",
-    },
-    url: "https://www.ungeneva.org/en/blue-book/missions/member-states",
-  },
-};
-
-export function demoContent(name) {
-  return DEMO_CONTENT[name] ?? null;
+  const kept =
+    within.length >= min ? within.slice(0, max) : sorted.slice(0, min);
+  return kept.map(({ point, meters }) => ({
+    id: point.uniqueName,
+    name: point.nameEN,
+    category: categoryKey(point),
+    right: meters < 1 ? "same addr." : formatDistance(meters),
+  }));
 }

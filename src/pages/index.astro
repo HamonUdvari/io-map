@@ -41,8 +41,13 @@ import Button from "../components/Button";
           FR
         </Button>
 
-        <YearTimeline client:only="preact" class="nav-timeline" />
-        <CategoryFilters client:only="preact" class="nav-filters" />
+        {/* the timeline and the chips. Phone and tablet: two rows of the
+            grid (the group has no box). Desktop: one group, where the chips
+            go under the timeline when the two do not fit on one line */}
+        <div class="nav-controls">
+          <YearTimeline client:only="preact" class="nav-timeline" />
+          <CategoryFilters client:only="preact" class="nav-filters" />
+        </div>
       </nav>
 
       {/* explicit cell: the zoom buttons share it — auto-placement would

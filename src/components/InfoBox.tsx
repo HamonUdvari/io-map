@@ -13,38 +13,57 @@ export type OrgInfo = {
   prefix?: string | null;
   region?: string | null;
   address?: string | null;
+  /** the year of the row that gives the address */
+  addressYear?: number | null;
   building?: string | null;
   representative?: string | null;
+  /** the year of the row that gives the representative */
+  representativeYear?: number | null;
   activity: string;
+  description?: string | null;
   /** the year the meta describes (latest row <= viewed year) */
   at?: number;
   firstYear?: number;
 };
 
-// Selected organisation detail (Figma 49-7140), rendered in the drawer's
+/** where the organisation stands in the viewed year (org-info.js orgStatus) */
+export type OrgStatus = {
+  kind:
+    | "present"
+    | "present-no-address"
+    | "not-yet"
+    | "closed"
+    | "no-information"
+    | "gap";
+  label: string;
+  year: number;
+};
+
+// the id of the timeline entry of a year: the target of a year link
+const timelineYearId = (year: number) => `infobox-year-${year}`;
+
+// Selected organisation detail (Figma component "InfoBox"), rendered in the drawer's
 // content slot on the category-tinted surface; the title lives in the drawer
 // header. Pure presentational: data in via props (org-info.js derivations),
-// photo/about/url render only when provided — the client columns for those
-// come later.
+// photo/url render only when provided — the client columns for those come
+// later.
 export default function InfoBox({
   info,
+  status,
   groups,
   nearest,
-  absentYear,
   onSelectNearest,
   onHoverNearest,
   onJump,
-  about,
+  yearAction,
   photo,
   url,
   class: className,
 }: {
   info: OrgInfo;
+  status: OrgStatus;
   groups: { year: number; events: TimelineEvent[] }[];
   nearest: TableRow[];
-  /** set when the org doesn't exist in the viewed year (closed/moved gap):
-      shows the absence note and hides the (empty) nearest section */
-  absentYear?: number | null;
   /** row click in Nearest Organisations (jump to that organisation) */
   onSelectNearest?: (item: TableRow) => void;
   /** row hover in Nearest Organisations (marker echo on the map) */
@@ -54,7 +73,10 @@ export default function InfoBox({
       sections — the host expands the sheet here (Safari doesn't focus links
       on click, so the focusin-expand path never fires there). */
   onJump?: () => void;
-  about?: string | null;
+  /** what a click on a year of the timeline does (the host shows the map in
+      that year); undefined for a year, or no function at all: the year is
+      plain text */
+  yearAction?: (year: number) => (() => void) | undefined;
   photo?: { src: string; alt: string; credit?: string } | null;
   url?: string | null;
   class?: string;
@@ -68,8 +90,18 @@ export default function InfoBox({
       ?.scrollTo({ top: 0, behavior: "instant" });
   }, [info.id ?? info.name]);
 
+  // a value from a row of an earlier year is the last known one, with the
+  // year of that row
+  const current = (year?: number | null) => year === status.year;
+  // before the first mention there IS no known state — showing the future
+  // first row's address/people as current would be wrong
+  const known = status.kind !== "not-yet";
+  // a year in the status text links to its entry in the timeline, when the
+  // timeline has one (a year without an event or a note has no entry)
+  const timelineYears = new Set(groups.map((group) => group.year));
+
   return (
-    <div class={clsx("infobox", className)} ref={root}>
+    <div class={clsx("infobox", className)} ref={root} id="infobox-top">
       {photo != null && (
         <figure class="infobox-photo">
           <img
@@ -82,48 +114,78 @@ export default function InfoBox({
         </figure>
       )}
 
-      {absentYear != null && (
-        <p class="infobox-absent">
-          {/* TODO(design): absence wording */}
-          {info.firstYear != null && absentYear < info.firstYear
-            ? `Not yet in Geneva in ${absentYear} — first recorded ${info.firstYear}`
-            : `Not present in Geneva in ${absentYear} — last known state ${info.at}`}
-        </p>
+      {info.description != null && (
+        <p class="infobox-about">{info.description}</p>
       )}
 
-      <div class="infobox-meta">
-        <p>
-          Category: {info.category}
+      {/* the facts are name and value pairs: a description list, in two
+          columns so that the values line up (global.css .infobox-meta) */}
+      <dl class="infobox-meta">
+        <dt>Year</dt>
+        <dd>{status.year}</dd>
+        <dt>Status</dt>
+        {/* data-status carries the kind for the styling: a status other
+            than "present" is bold (global.css) */}
+        <dd class="infobox-status" data-status={status.kind}>
+          {status.label.split(/(\d{4})/).map((part, i) => {
+            const linked = /^\d{4}$/.test(part) && timelineYears.has(+part);
+            return (
+              <span key={i}>
+                {linked && (
+                  <a href={`#${timelineYearId(+part)}`} onClick={onJump}>
+                    {part}
+                  </a>
+                )}
+                {!linked && part}
+              </span>
+            );
+          })}
+        </dd>
+        <dt>Category</dt>
+        <dd>
+          {info.category}
           {info.region != null && (
             <>
               <br />
               {info.region}
             </>
           )}
-        </p>
-        {/* before the first mention there IS no known state — showing the
-            future first row's address/people as current would be wrong */}
-        {(absentYear == null ||
-          info.firstYear == null ||
-          absentYear >= info.firstYear) && (
+        </dd>
+        {known && info.address != null && (
           <>
-            {info.address != null && <p>address: {info.address}</p>}
-            {info.building != null && <p>Building: {info.building}</p>}
+            <dt>
+              {current(info.addressYear)
+                ? "Address"
+                : `Last known address (${info.addressYear})`}
+            </dt>
+            <dd>{info.address}</dd>
           </>
         )}
-        <p>Activity: {info.activity}</p>
-        {info.representative != null &&
-          (absentYear == null ||
-            info.firstYear == null ||
-            absentYear >= info.firstYear) && (
-            <p>Representative: {info.representative}</p>
-          )}
-      </div>
-
-      {about != null && <p class="infobox-about">{about}</p>}
+        {known && info.building != null && (
+          <>
+            <dt>Building</dt>
+            <dd>{info.building}</dd>
+          </>
+        )}
+        <dt>In the sources</dt>
+        <dd>{info.activity}</dd>
+        {known && info.representative != null && (
+          <>
+            <dt>
+              {current(info.representativeYear)
+                ? "Representative"
+                : `Last known representative (${info.representativeYear})`}
+            </dt>
+            <dd>{info.representative}</dd>
+          </>
+        )}
+      </dl>
 
       <h3 class="infobox-anchors-title">In this infobox:</h3>
       <nav class="infobox-anchors" aria-label="In this infobox">
+        {/* the chips stay in view while the box scrolls: this one goes back
+            to the start of the box */}
+        <a href="#infobox-top">Top</a>
         <a href="#infobox-timeline" onClick={onJump}>
           Timeline
         </a>
@@ -141,12 +203,14 @@ export default function InfoBox({
 
       <section class="infobox-section" id="infobox-timeline">
         <h3>Timeline</h3>
-        <ul role="list">
+        <ul class="timeline-entries" role="list">
           {groups.map((group) => (
             <TimelineEntry
               key={group.year}
+              id={timelineYearId(group.year)}
               year={group.year}
               events={group.events}
+              onSelect={yearAction?.(group.year)}
             />
           ))}
         </ul>

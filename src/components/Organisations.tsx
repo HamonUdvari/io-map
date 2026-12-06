@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useId, useRef } from "preact/hooks";
 import { useSignal } from "@preact/signals";
 import clsx from "clsx";
 import {
@@ -13,28 +13,23 @@ import {
   togglePin,
   clearPins,
 } from "../lib/state.js";
-import {
-  pointsIn,
-  organisationsIn,
-  categoryKey,
-  nameMatches,
-} from "../lib/orgs.js";
-import {
-  orgInfo,
-  eventGroups,
-  nearestTo,
-  demoContent,
-} from "../lib/org-info.js";
+import { pointsIn, presentIn, categoryKey, nameMatches } from "../lib/orgs.js";
+import { orgInfo, orgStatus, eventGroups, nearestTo } from "../lib/org-info.js";
+import { settingsVersion } from "../lib/settings.js";
 import Drawer, { type DrawerState } from "./Drawer";
+import { YEAR_FIRST, YEAR_LAST } from "./Timeline";
 import InfoBox from "./InfoBox";
 import Table from "./Table";
 import TextFilter from "./TextFilter";
+import CategoryCounts from "./CategoryCounts";
+import { CATEGORIES } from "./CategoryFilter";
 
 // static strings — Tailwind's scanner cannot see composed class names
 const TINTS: Record<string, string> = {
   pr: "drawer-tinted-pr",
   ngo: "drawer-tinted-ngo",
   io: "drawer-tinted-io",
+  special: "drawer-tinted-special",
 };
 
 // Island: the organisations drawer. Two modes on one Drawer:
@@ -52,16 +47,18 @@ export default function Organisations({
   class?: string;
 }) {
   const drawer = useSignal<DrawerState>("half");
+  // the title of the list is inside the counts: the drawer names its grabber
+  // with this element
+  const listTitleId = useId();
+  // a changed setting (tuning panel) can change the nearest list
+  void settingsVersion.value;
   const selected = selectedOrg.value;
   const points = pointsIn(year.value);
 
-  // the selection SURVIVES years where the org doesn't exist (closed/moved
-  // gaps): the infobox stays with an absent note, so scrubbing across a gap
-  // keeps tracking the organisation. Absence = ACTIVITY (closed/moved/not
-  // yet founded), not geocoding — a few active orgs have unmapped addresses
-  // and must not be declared "not present".
-  const active =
-    selected != null && organisationsIn(year.value).includes(selected);
+  // the selection SURVIVES years where the org doesn't exist (closed years,
+  // gaps, before the first mention): the infobox stays and its status line
+  // says where the organisation stands, so scrubbing across a gap keeps
+  // tracking it (org-info.js orgStatus)
 
   // follow the selected organisation through time: scrubbing the year pans
   // the map to its address of that year whenever it moved, so relocations
@@ -116,7 +113,6 @@ export default function Organisations({
   };
 
   if (info != null) {
-    const demo = demoContent(info.id); // TODO remove: Afghanistan-only mock
     return (
       <Drawer
         state={drawer.value}
@@ -132,18 +128,19 @@ export default function Organisations({
       >
         <InfoBox
           info={info}
+          status={orgStatus(info.id, year.value)!}
           groups={eventGroups(info.history)}
           nearest={nearestTo(info.id, year.value, {
             cats: categories.value,
-            query: query.value,
           })}
-          absentYear={active ? null : year.value}
           onSelectNearest={selectRow}
           onHoverNearest={hoverRow}
           onJump={() => (drawer.value = "open")}
-          about={demo?.about}
-          photo={demo?.photo}
-          url={demo?.url}
+          yearAction={(y) =>
+            y >= YEAR_FIRST && y <= YEAR_LAST
+              ? () => (year.value = y)
+              : undefined
+          }
         />
       </Drawer>
     );
@@ -183,15 +180,33 @@ export default function Organisations({
       ? pins.filter((id) => !points.some((d: any) => d.uniqueName === id))
       : [];
 
+  // How many organisations the list shows, of all that are present in the
+  // year: for all categories, and for each one. A category that the chips
+  // exclude shows 0 of its total. The totals include the organisations
+  // without a place on the map, which the list cannot show.
+  const present = presentIn(year.value);
+  const inCategory = (rows: any[], id: string) =>
+    rows.filter((d: any) => categoryKey(d) === id).length;
+  const counts = CATEGORIES.map((c) => ({
+    category: c.id,
+    label: c.label,
+    count: inCategory(visible, c.id),
+    total: inCategory(present, c.id),
+  }));
+
   return (
     <Drawer
       state={drawer.value}
       onStateChange={(next) => (drawer.value = next)}
       class={className}
+      titleId={listTitleId}
       header={
-        <span>
-          Organisations ({visible.length}/{organisationsIn(year.value).length})
-        </span>
+        <CategoryCounts
+          title="Organisations"
+          titleId={listTitleId}
+          all={{ count: visible.length, total: present.length }}
+          counts={counts}
+        />
       }
     >
       <div class="org-filter">
