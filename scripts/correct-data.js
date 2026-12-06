@@ -11,7 +11,12 @@
 //                                    (the "second sheet" for the partners)
 //
 // Usage: node scripts/correct-data.js   (make correct-data)
+//    or: node scripts/correct-data.js --lenient [--summary file.json]
 // The summary of each rule goes to stderr. `make data-diff` shows the plain diff.
+// --lenient is for an upload of the partners (issue #77): a rule that does not
+// apply to the new data is skipped and listed, and the script goes on. Without
+// it, such a rule stops the script, so that we delete it.
+// --summary writes the counts and the skipped rules to a JSON file.
 //
 // Actions of a rule (column `action`):
 //   setIdentifier  the rows that match get the identifier `newUniqueName`
@@ -43,6 +48,17 @@ const FREE_TEXT = ["notesEN", "notesFR", "description"];
 const fail = (message) => {
   process.stderr.write(`correct-data: ${message}\n`);
   process.exit(1);
+};
+
+const lenient = process.argv.includes("--lenient");
+const summaryFile = process.argv.includes("--summary") ? process.argv[process.argv.indexOf("--summary") + 1] : null;
+const skipped = [];
+// A rule that does not apply to the data (the data changed, the rule did
+// not). Strict: stop. Lenient: skip the rule; the caller goes to the next one.
+const stale = (rule, message) => {
+  if (!lenient) fail(`${rule.id}: ${message}`);
+  skipped.push({id: rule.id, message});
+  return true;
 };
 
 const source = csvParse(readFileSync(SOURCE, "utf8"));
@@ -101,16 +117,16 @@ for (const rule of rules) {
   if (rule.action === "addEvent") {
     if (!RELATION_EVENTS.has(rule.event)) fail(`${rule.id}: unknown event ${JSON.stringify(rule.event)}`);
     if (!rule.eventDetail || rule.eventDetail === rule.uniqueName) fail(`${rule.id}: addEvent needs the identifier of another entry in eventDetail`);
-    if (!rows.some((row) => row.uniqueName === rule.eventDetail)) fail(`${rule.id}: no entry ${JSON.stringify(rule.eventDetail)} (eventDetail)`);
+    if (!rows.some((row) => row.uniqueName === rule.eventDetail) && stale(rule, `no entry ${JSON.stringify(rule.eventDetail)} (eventDetail)`)) continue;
     // the partners wrote the link in their sheet: the rule would add it a second time
     const same = (row) => row.uniqueName === rule.uniqueName && row.year === rule.year && row.event === rule.event && row.eventDetail === rule.eventDetail;
-    if (rows.some(same)) fail(`${rule.id}: the data has this link already. Delete the rule.`);
+    if (rows.some(same) && stale(rule, "the data has this link already. Delete the rule.")) continue;
     const ofYear = rows.filter((row) => row.uniqueName === rule.uniqueName && row.year === rule.year);
-    if (ofYear.length === 0) fail(`${rule.id}: ${JSON.stringify(rule.uniqueName)} has no row in ${rule.year}. Delete the rule if the sheet is correct now.`);
+    if (ofYear.length === 0 && stale(rule, `${JSON.stringify(rule.uniqueName)} has no row in ${rule.year}. Delete the rule if the sheet is correct now.`)) continue;
     // the copy becomes the last row of the year, and the last row is the state
     // of the year on the site: it must be the same state
     const state = ofYear.at(-1);
-    if (state.event === "closed") fail(`${rule.id}: the last row of ${rule.year} closes ${JSON.stringify(rule.uniqueName)}`);
+    if (state.event === "closed" && stale(rule, `the last row of ${rule.year} closes ${JSON.stringify(rule.uniqueName)}`)) continue;
     const copy = {...state, event: rule.event, eventDetail: rule.eventDetail};
     for (const column of FREE_TEXT) copy[column] = "";
     rows.splice(rows.indexOf(state) + 1, 0, copy);
@@ -122,7 +138,7 @@ for (const rule of rules) {
   const matches = (row) =>
     row.uniqueName === rule.uniqueName && (rule.nameEN === "" || row.nameEN === rule.nameEN);
   const hit = rows.filter(matches);
-  if (hit.length === 0) fail(`${rule.id}: no row matches ${JSON.stringify(rule.uniqueName)}${rule.nameEN ? ` / ${JSON.stringify(rule.nameEN)}` : ""}. Delete the rule if the sheet is correct now.`);
+  if (hit.length === 0 && stale(rule, `no row matches ${JSON.stringify(rule.uniqueName)}${rule.nameEN ? ` / ${JSON.stringify(rule.nameEN)}` : ""}. Delete the rule if the sheet is correct now.`)) continue;
   const hitYears = hit.map((row) => +row.year);
 
   if (rule.action === "setIdentifier") {
@@ -131,7 +147,7 @@ for (const rule of rules) {
     // these rules repair: a rule must not make a new one
     const taken = new Set(rows.filter((row) => row.uniqueName === rule.newUniqueName).map((row) => +row.year));
     const clash = [...new Set(hitYears)].filter((year) => taken.has(year));
-    if (clash.length > 0) fail(`${rule.id}: ${JSON.stringify(rule.newUniqueName)} has rows for ${spans(clash)} already`);
+    if (clash.length > 0 && stale(rule, `${JSON.stringify(rule.newUniqueName)} has rows for ${spans(clash)} already`)) continue;
   }
 
   if (rule.action === "dropRows") {
@@ -141,7 +157,7 @@ for (const rule of rules) {
     if (!rule.newUniqueName) fail(`${rule.id}: dropRows needs the entry that stays in newUniqueName`);
     const kept = new Set(rows.filter((row) => row.uniqueName === rule.newUniqueName && !hit.includes(row)).map((row) => +row.year));
     const missing = [...new Set(hitYears)].filter((year) => !kept.has(year));
-    if (missing.length > 0) fail(`${rule.id}: the entry that stays, ${JSON.stringify(rule.newUniqueName)}, has no row for ${spans(missing)}`);
+    if (missing.length > 0 && stale(rule, `the entry that stays, ${JSON.stringify(rule.newUniqueName)}, has no row for ${spans(missing)}`)) continue;
   }
 
   // a typing error in newUniqueName makes a new entry: the summary shows it
@@ -220,6 +236,12 @@ process.stderr.write(
     `  links between entries: ${check.length}, with a defect: ${notOk.length}`,
     ...notOk.map((line) => `  link ${line.year} ${JSON.stringify(line.uniqueName)} ${line.event} ${JSON.stringify(line.eventDetail)}: ${line.check}`),
     ...summary,
+    ...skipped.map((rule) => `  SKIPPED ${rule.id}: ${rule.message}`),
     ""
   ].join("\n")
 );
+if (summaryFile != null)
+  writeFileSync(
+    summaryFile,
+    JSON.stringify({rows: rows.length, organisations: count(rows), rules: rules.length, changes: changes.length, linksWithDefect: notOk.length, skipped}, null, 2) + "\n"
+  );

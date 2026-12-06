@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 // Cleans the raw CSV extracted from the partners' xlsx (via in2csv) for the site.
 // Usage: in2csv --sheet ALL RevisedDataset.xlsx | node scripts/clean-data.js > docs/data/io-map-v3.source.csv
+//    or: node scripts/clean-data.js docs/data/upload/dataset.csv > docs/data/io-map-v3.source.csv
+// The second form is for a file that a person saved from a spreadsheet program
+// (the upload in the CMS, issue #77). Such a file can have ";" between the
+// values, a byte order mark at its start, and the column names of this
+// script's own result. The input must be UTF-8.
 // The result is the sheet as the partners sent it. Our corrections are a second step
 // (scripts/correct-data.js), which writes the file that the site runs on.
 // The report of everything it changed or could not resolve goes to stderr.
-import {text} from "node:stream/consumers";
-import {csvParse, csvFormat} from "d3-dsv";
+import {buffer} from "node:stream/consumers";
+import {readFileSync} from "node:fs";
+import {dsvFormat, csvFormat} from "d3-dsv";
 
 // Explicit allowlist (input header → output header). Cells in any other column
 // are dropped and listed in the report.
@@ -92,13 +98,40 @@ const clean = (value, column) =>
     ? (value ?? "").trim()
     : (value ?? "").replace(/\s+/g, " ").trim();
 
-const raw = csvParse(await text(process.stdin));
+const stop = (message) => {
+  process.stderr.write(`error: ${message}\n`);
+  process.exit(1);
+};
+
+// The input as text. A file in another encoding (a plain "CSV" export of a
+// spreadsheet program on some systems) has letters with accents as wrong
+// bytes: stop, and say which export is correct. A byte order mark goes away.
+const bytes = process.argv[2] ? readFileSync(process.argv[2]) : await buffer(process.stdin);
+let input;
+try {
+  input = new TextDecoder("utf-8", {fatal: true}).decode(bytes);
+} catch {
+  stop("the file is not in UTF-8. In the spreadsheet program, save it as \"CSV UTF-8\".");
+}
+
+// The separator of the values: the one that occurs most in the header line.
+// A spreadsheet program with French or German settings writes ";".
+const header = input.slice(0, input.search(/\r?\n|$/));
+const separator = [",", ";", "\t"]
+  .map((s) => [s, header.split(s).length])
+  .sort((a, b) => b[1] - a[1])[0][0];
+const raw = dsvFormat(separator).parse(input);
+
+// The result of this script has the column locationBuilding. A person who
+// downloads that file, changes it and gives it back has that name.
+if (!raw.columns.includes("location/building") && raw.columns.includes("locationBuilding")) {
+  for (const row of raw) row["location/building"] = row.locationBuilding;
+  raw.columns[raw.columns.indexOf("locationBuilding")] = "location/building";
+}
 
 for (const column of COLUMNS.keys()) {
-  if (!raw.columns.includes(column) && !OPTIONAL.has(column)) {
-    process.stderr.write(`error: expected column ${JSON.stringify(column)} not found in input\n`);
-    process.exit(1);
-  }
+  if (!raw.columns.includes(column) && !OPTIONAL.has(column))
+    stop(`the column ${JSON.stringify(column)} is not in the file. The first line must have the column names.`);
 }
 
 const extraColumns = raw.columns.filter((c) => !COLUMNS.has(c));
