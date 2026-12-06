@@ -1134,6 +1134,153 @@
       }
     }
   }
+
+  /* The About text as a layer over the map: a modal dialog that fills the
+     window, white as the page of the text. The browser gives the rest: the
+     map is inert below it, Escape and the back gesture close it. The dialog
+     scrolls its own content. No display here: a closed dialog must stay
+     hidden. */
+  .about-dialog {
+    @apply fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-white p-0;
+    /* a scroll at the end of the text must not move the map below */
+    @apply overflow-y-auto overscroll-contain;
+
+    /* the backdrop takes scroll gestures only when it is a scroll
+       container */
+    &::backdrop {
+      @apply overflow-hidden overscroll-contain bg-white;
+    }
+  }
+
+  /* The About text (Figma frames "Desktop: About" and "Mobile: About"): the
+     site title at the top, then the text of the partners in five sections.
+     It uses the text sizes that the site has already: the large size,
+     regular, bold and their italics. In the dialog of the map page and on
+     the page /about/. */
+  .about {
+    /* the bar of the title: the pill (35px) and the page space above and
+       below it */
+    --about-bar: calc(var(--page-py) * 2 + var(--spacing) * 8.75);
+
+    @apply flex flex-col gap-6 pb-16;
+
+    /* The title pill, at the place that it has on the map page. The title
+       is the switch back to the map, so its bar stays at the top of the
+       window while the text scrolls below it. */
+    .about-header {
+      @apply sticky top-0 z-10 flex min-h-(--about-bar) items-start bg-white px-(--page-px) py-(--page-py);
+    }
+
+    /* The sections. A line above each one and a line at the end, from edge
+       to edge of the page. The page counts the numbers of the headings
+       itself, so the text of the partners has no number in it. */
+    .about-sections {
+      @apply border-b-(length:--infobox-line-width) border-io-neutral-950;
+      @apply text-io-lg text-io-neutral-950 [counter-reset:section];
+    }
+
+    /* One section. On a phone and a tablet the heading is above the text.
+       On a wide screen the heading is in a left column and the text in a
+       column of 600px in the middle of the page (the third column is
+       empty and has the width of the first one). The space at the two sides
+       is inside the section, because the line goes to the edges. The text
+       starts under the text of the title pill. */
+    .about-section {
+      /* a link to a section stops below the bar of the title */
+      @apply scroll-mt-(--about-bar) border-t-(length:--infobox-line-width) border-io-neutral-950;
+      @apply grid gap-y-3 px-[calc(var(--page-px)+var(--spacing)*2)] pt-3 pb-8;
+      @apply [counter-increment:section] [counter-reset:sub_subsub];
+
+      @variant desktop {
+        @apply grid-cols-[minmax(0,1fr)_37.5rem_minmax(0,1fr)] items-start gap-x-12 pb-10;
+      }
+    }
+
+    /* A heading with its number (Figma "Section/Heading"): the number, a
+       space, the title. The heading of a section and a heading in the text
+       have the same look; the number gives the level. */
+    .about-heading,
+    .about-text h3,
+    .about-text h4 {
+      @apply flex gap-3 font-bold;
+
+      &::before {
+        @apply shrink-0;
+      }
+    }
+
+    .about-heading {
+      &::before {
+        content: counter(section);
+      }
+
+      /* wide screen: the heading stays below the bar of the title while
+         the text of its section scrolls */
+      @variant desktop {
+        @apply sticky top-[calc(var(--about-bar)+var(--spacing)*3)];
+      }
+    }
+
+    /* The text of a section: a line of text is 600px long at most. One
+       space between its blocks, and a larger one above a heading. */
+    .about-text {
+      @apply flex max-w-[37.5rem] flex-col gap-5;
+
+      h3,
+      h4 {
+        @apply mt-3 first:mt-0;
+      }
+
+      h3 {
+        @apply [counter-increment:sub] [counter-reset:subsub];
+
+        &::before {
+          content: counter(section) "." counter(sub);
+        }
+      }
+
+      h4 {
+        @apply [counter-increment:subsub];
+
+        &::before {
+          content: counter(section) "." counter(subsub);
+        }
+      }
+
+      a {
+        @apply underline [text-underline-position:from-font];
+      }
+
+      /* A list: the sign of an item has its own column, so the lines of a
+         long item start at one edge. A dash for a plain list, a letter for
+         the list with an order. The second value of the dash gives it an
+         empty name for screen readers; a browser that does not know this
+         form keeps the first value. */
+      ul,
+      ol {
+        @apply flex flex-col gap-2 [counter-reset:item];
+      }
+
+      li {
+        @apply grid grid-cols-[1rem_1fr] gap-x-2 [counter-increment:item];
+
+        &::before {
+          content: "\2013";
+          content: "\2013" / "";
+        }
+      }
+
+      ol > li::before {
+        content: counter(item, lower-alpha) ".";
+      }
+    }
+
+    /* a section with a heading of the second level: its headings of the
+       third level get three numbers */
+    .about-section:has(h3) h4::before {
+      content: counter(section) "." counter(sub) "." counter(subsub);
+    }
+  }
 }
 
 @layer base {
