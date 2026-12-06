@@ -761,9 +761,12 @@
     }
   }
 
-  /* Name filter (Figma "Search"): neutral pill, magnifier, muted placeholder */
+  /* Name filter (Figma "TextFilter"): a light pill with an outline, 32px
+     high, the funnel icon and a muted placeholder. The outline makes it a
+     field with an edge, so the edge is what aligns with the rows. */
   .text-filter {
-    @apply flex h-10 items-center gap-2 rounded-io-pill bg-io-neutral-50 p-2;
+    @apply flex h-8 items-center gap-2 rounded-io-pill bg-io-neutral-50 px-3;
+    @apply border-(length:--infobox-line-width) border-io-neutral-950;
     @apply cursor-text;
 
     /* the ring sits on the pill, like the category chips */
