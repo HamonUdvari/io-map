@@ -12,6 +12,7 @@
 // A key is also the name of the value in the address of the page
 // (?clusterRadius=60), so each key occurs only once in the list.
 import { CATEGORY_LABELS } from "./categories.js";
+import { SENTENCES } from "./sentences.js";
 
 /**
  * @typedef {object} SettingField
@@ -19,7 +20,7 @@ import { CATEGORY_LABELS } from "./categories.js";
  * @property {string} key
  * @property {string} label the name in the panel
  * @property {string} hint one sentence that says what the value does
- * @property {"number" | "boolean" | "color"} type
+ * @property {"number" | "boolean" | "color" | "text"} type
  * @property {"int" | "float"} [valueType] for a number
  * @property {number} [min]
  * @property {number} [max]
@@ -36,7 +37,54 @@ export const SETTINGS_GROUPS = [
   { group: "colors", label: "Category colours", open: false },
   { group: "nearest", label: "Nearest organisations", open: false },
   { group: "basemap", label: "Basemap", open: false },
+  { group: "sentences", label: "Sentences of the infobox", open: false },
 ];
+
+// The sentences of the information box (src/lib/sentences.js): one text for
+// each event of the timeline and for each status. A sentence can have
+// placeholders in braces; the hint of the field lists them.
+/** @type {SettingField[]} */
+const SENTENCE_FIELDS = [
+  ["eventAddressChange", "Event: new address"],
+  ["eventAddressChangePlain", "Event: new address, not known"],
+  ["eventRepresentativeChange", "Event: new representative"],
+  ["eventRepresentativeChangePlain", "Event: new representative, no name"],
+  ["eventRepresentativeVacant", "Event: seat vacant"],
+  ["eventNameChange", "Event: new name"],
+  ["eventNameChangePlain", "Event: new name, the same as before"],
+  ["eventEstablished", "Event: established"],
+  ["eventReopened", "Event: reopened"],
+  ["eventClosed", "Event: closed"],
+  ["eventInformationUnavailable", "Event: no address in the sources"],
+  ["eventSucceeds", "Link: follows one entry"],
+  ["eventSplitFrom", "Link: a part of an entry that split"],
+  ["eventMergedFrom", "Link: a merger of entries"],
+  ["eventAbsorbed", "Link: the entry takes in an entry"],
+  ["eventSucceededBy", "Link: another entry follows"],
+  ["eventSplitInto", "Link: the entry splits"],
+  ["eventMergedInto", "Link: the entry goes into a merger"],
+  ["eventAbsorbedBy", "Link: the entry goes into an entry that exists"],
+  ["statusPresent", "Status: present"],
+  ["statusPresentNoAddress", "Status: present, no address"],
+  ["statusNotYet", "Status: not yet"],
+  ["statusClosed", "Status: closed"],
+  ["statusClosedBack", "Status: closed, back later"],
+  ["statusEnded", "Status: ended in other entries"],
+  ["statusNoInformation", "Status: no information"],
+  ["statusGap", "Status: gap in the sources"],
+].map(([key, label]) => {
+  const placeholders = SENTENCES[key].map((name) => `{${name}}`);
+  return {
+    group: "sentences",
+    key,
+    label,
+    hint:
+      placeholders.length > 0
+        ? `The sentence can have: ${placeholders.join(", ")}.`
+        : "The sentence has no placeholder.",
+    type: "text",
+  };
+});
 
 /** @type {SettingField[]} */
 export const SETTINGS_SCHEMA = [
@@ -288,4 +336,5 @@ export const SETTINGS_SCHEMA = [
     max: 1,
     step: 0.01,
   },
+  ...SENTENCE_FIELDS,
 ];

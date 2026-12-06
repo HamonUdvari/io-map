@@ -11,6 +11,7 @@ import {
 } from "./orgs.js";
 import { CATEGORY_LABELS } from "./categories.js";
 import { SETTINGS } from "./settings.js";
+import { fillSentence, sentenceText } from "./sentences.js";
 import { haversineMeters, formatDistance } from "../../docs/lib/io-data.js";
 
 // literal "no" is the sheet's explicit none placeholder
@@ -103,12 +104,16 @@ export function orgInfo(id, year) {
   };
 }
 
+// A sentence of the information box as plain text, from its template (the
+// templates are settings: src/lib/sentences.js)
+const sentence = (key, values) =>
+  sentenceText(fillSentence(SETTINGS.sentences[key], values));
+
 // Where the organisation stands in the viewed year: the "Status" row of the
 // infobox ("show if currently closed or not"). `kind` is for styling, `label`
 // the text. The text does not name the viewed year: the row "Year" does. A
 // year in the text is a year of the timeline, and the infobox links it.
 // Follows the map's presence rule (orgs.js orgStateIn).
-// TODO(design): wording.
 /**
  * @param {string} id uniqueName
  * @param {number} year
@@ -129,16 +134,14 @@ export function orgStatus(id, year) {
     return {
       ...base,
       kind: located ? "present" : "present-no-address",
-      label: located
-        ? "Present in Geneva"
-        : "Present in Geneva, address not known",
+      label: sentence(located ? "statusPresent" : "statusPresentNoAddress"),
     };
   }
   if (year < first) {
     return {
       ...base,
       kind: "not-yet",
-      label: `Not yet in Geneva, first recorded in ${first}`,
+      label: sentence("statusNotYet", { first }),
     };
   }
   const before = history.filter((d) => d.year <= year).at(-1);
@@ -149,52 +152,58 @@ export function orgStatus(id, year) {
       kind: "closed",
       label:
         after != null
-          ? `Closed in ${before.year}, back in ${after.year}`
-          : `Closed in ${before.year}`,
+          ? sentence("statusClosedBack", {
+              year: before.year,
+              back: after.year,
+            })
+          : sentence("statusClosed", { year: before.year }),
     };
   }
   if (after == null) {
     return {
       ...base,
       kind: "no-information",
-      label: `No information after ${before.year}`,
+      label: sentence("statusNoInformation", { year: before.year }),
     };
   }
   return {
     ...base,
     kind: "gap",
-    label: `Not recorded between ${before.year} and ${after.year}`,
+    label: sentence("statusGap", { before: before.year, after: after.year }),
   };
 }
 
-// Humanized event titles (clients: "shouldn't read like a database"); unknown
-// event strings fall through as-is (the sheet has free-text one-offs).
+// Humanized event titles (clients: "shouldn't read like a database"), from
+// the templates of the settings. An unknown event string falls through as it
+// is (the sheet has free-text one-offs).
 // `previous` is the organisation's row before this one, if any.
 const eventTitle = (row, previous) => {
   switch (row.event) {
     case "addressChange":
       return hasContent(addressOf(row))
-        ? `Address changed to ${addressOf(row)}`
-        : "Address changed";
+        ? sentence("eventAddressChange", { address: addressOf(row) })
+        : sentence("eventAddressChangePlain");
     case "representativeChange":
       // the sheet records a vacated seat as a representativeChange to "vacant"
       if (String(row.representativeName).trim().toLowerCase() === "vacant")
-        return "Representation vacant";
+        return sentence("eventRepresentativeVacant");
       return hasContent(row.representativeName)
-        ? `${row.representativeName} named new representative`
-        : "New representative named";
+        ? sentence("eventRepresentativeChange", {
+            representative: row.representativeName,
+          })
+        : sentence("eventRepresentativeChangePlain");
     case "nameChange":
       return previous != null && previous.nameEN !== row.nameEN
-        ? `Renamed ${row.nameEN}`
-        : "Renamed";
+        ? sentence("eventNameChange", { name: row.nameEN })
+        : sentence("eventNameChangePlain");
     case "established":
-      return "Established in Geneva";
+      return sentence("eventEstablished");
     case "reopened":
-      return "Reopened in Geneva";
+      return sentence("eventReopened");
     case "closed":
-      return "Closed";
+      return sentence("eventClosed");
     case "informationUnavailable":
-      return "No address in the sources for this year";
+      return sentence("eventInformationUnavailable");
     default:
       return row.event;
   }

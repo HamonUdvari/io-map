@@ -61,6 +61,7 @@ make geocode-audit                          # cross-check against the swisstopo 
 * A rule that matches no row stops the step: delete the rule when the partners have corrected the case in their sheet.
 * A link between two entries (a succession, a split, a merger) is an event on the entry that follows: `event` is `succeeds`, `splitFrom` or `mergedFrom`, and the column `eventDetail` holds the `uniqueName` of one entry before it. A merger of two is two rows. A fourth event, `absorbed`, is for an entry that takes in another one and goes on under its own identifier. Until the sheet has these rows, the rules with the action `addEvent` add them.
 * `docs/data/relations-check.csv` lists each link with the years of its two entries and the result of a test, for the partners.
+* The sentences of the information box (the titles of the timeline events and the status) are templates in `src/data/map-settings.json`, group `sentences`. A placeholder that a sentence does not have stops the build.
 * Unresolved addresses land in `geocode-misses.csv`.
 * To correct a wrong pin, add a line to `docs/data/geocode-overrides.csv` (`addressOSM,lat,lon,note`). The site applies it on top of the cache. Do not edit the cache by hand.
 * `node scripts/geocode-audit.js --apply` writes the register position into the cache where Nominatim found only the street.

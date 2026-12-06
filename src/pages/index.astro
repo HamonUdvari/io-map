@@ -7,6 +7,10 @@ import Organisations from "../components/Organisations";
 import ZoomButtons from "../components/ZoomButtons";
 import Button from "../components/Button";
 import About from "../components/About.astro";
+// The map runs only in the browser. This import runs the check of the
+// sentence templates at build time, too: a template with a placeholder that
+// does not exist stops the build.
+import "../lib/sentences.js";
 ---
 
 <!doctype html>
