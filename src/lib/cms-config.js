@@ -38,19 +38,19 @@ const ENTRIES = {
 };
 
 /**
- * The rule for the text of a sentence: braces only around the placeholders
- * that the sentence has. The same rule stops the build (src/lib/sentences.js);
+ * The rule for a text (a label or a sentence): braces only around the
+ * placeholders that the text has. The same rule stops the build (src/lib/sentences.js);
  * here the CMS refuses the text before the save.
  * @param {string[]} placeholders
  * @returns {[string, string]} a regular expression and the message
  */
 export function sentencePattern(placeholders) {
   if (placeholders.length === 0)
-    return ["^[^{}]*$", "This sentence has no placeholder: do not use braces."];
+    return ["^[^{}]*$", "This text has no placeholder: do not use braces."];
   const names = placeholders.map((name) => `{${name}}`).join(", ");
   return [
     `^(?:[^{}]|\\{(?:${placeholders.join("|")})\\})*$`,
-    `Use braces only for the placeholders of this sentence: ${names}.`,
+    `Use braces only for the placeholders of this text: ${names}.`,
   ];
 }
 
@@ -82,8 +82,10 @@ function cmsField(field, translated) {
     return { ...base, widget: "color", allowInput: true };
   return {
     ...base,
-    widget: "string",
+    // one line, or several lines for a text of full sentences
+    widget: field.multiline ? "text" : "string",
     required: !field.optional,
+    ...(field.maxLength && { maxlength: field.maxLength }),
     ...(field.placeholders && { pattern: sentencePattern(field.placeholders) }),
   };
 }
@@ -134,7 +136,9 @@ export function cmsConfig({ siteUrl }) {
         label: "Site images",
         icon: "image",
         media_folder: `/public/${SITE_IMAGES_FOLDER}`,
-        public_folder: `/${SITE_IMAGES_FOLDER}`,
+        // with the folder of the site (/io-map): the CMS makes the public
+        // address of a file from the server name and this path
+        public_folder: `${new URL(siteUrl).pathname.replace(/\/$/, "")}/${SITE_IMAGES_FOLDER}`,
       },
     ],
     singletons: [

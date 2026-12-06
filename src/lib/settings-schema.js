@@ -34,6 +34,10 @@ import { SENTENCES } from "./sentences.js";
  * @property {string[]} [placeholders] a text: the placeholders it can have.
  *   A text can have braces only around these names.
  * @property {string} [dataValue] a region: its name in the dataset
+ * @property {boolean} [multiline] a text of one or more sentences: the CMS
+ *   gives it a field of several lines
+ * @property {number} [maxLength] a text: the CMS counts the characters and
+ *   refuses a longer text
  */
 
 // The groups, in the order of the CMS and of the panel. `file`: the data file
@@ -211,6 +215,8 @@ const META_FIELDS = [
     key: "metaDescription",
     label: "Description of the site",
     hint: "One or two sentences, 160 characters at most. Search engines and shared links show it below the title.",
+    multiline: true,
+    maxLength: 160,
   },
   {
     key: "aboutPageTitle",
@@ -223,12 +229,15 @@ const META_FIELDS = [
     label: "About page: description",
     hint: "As the description of the site, for the About page. Empty: the About page has the description of the site.",
     optional: true,
+    multiline: true,
+    maxLength: 160,
   },
   {
     key: "metaImageAlt",
     label: "Image of a shared link: what it shows",
     hint: "One sentence for a person who cannot see the image (the file share-image.png in Assets, “Site images”). Empty: no text.",
     optional: true,
+    multiline: true,
   },
 ].map((field) => ({
   group: "meta",
@@ -236,6 +245,13 @@ const META_FIELDS = [
   placeholders: [],
   ...field,
 }));
+
+// the texts of the interface that are one or more full sentences
+const LONG_TEXTS = new Set([
+  "emptyViewText",
+  "emptyPinsText",
+  "emptyPinsMatchText",
+]);
 
 // The texts of the interface: [group, key, where the text shows, the
 // placeholders it can have]. Use them with t() (src/lib/i18n.js).
@@ -352,6 +368,7 @@ const UI_FIELDS = [
       : "",
   type: "text",
   placeholders,
+  ...(LONG_TEXTS.has(key) && { multiline: true }),
 }));
 
 // The regions of the dataset (the column filterRegion), each with the name

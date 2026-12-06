@@ -47,6 +47,8 @@ Local use, with no sign-in and no commit:
 2. Run `npm run dev` and open <http://localhost:4321/io-map/admin/index.html>.
 3. Select **Work with Local Repository** and choose the folder of this repository.
 4. A save changes the data file on the disk, and the dev server shows the result.
+5. The CMS keeps its own copy of each file while its page is open. After a change of a file outside the CMS (an editor, `git checkout`), reload the CMS page before the next save.
+6. In this mode the toolbar has **Administration** with a configuration editor. Do not use it: the configuration is made from the list of the settings (see below).
 
 Two languages (issue #76):
 
@@ -61,7 +63,7 @@ Site information (issue #89): what the browser tab, search engines and shared li
 
 * **Texts:** the entry **Texts**, group "Site information": the title of the site, the description of the site and of the About page (160 characters at most), in both languages.
 * **Search engines:** the entry **Map parameters**, group "Site", has one switch. Off: each page asks search engines not to list it.
-* **Images:** in **Assets**, the folder "Site images" (`public/meta/`). Each file has a fixed name and size. To change one, select it and use **Replace** with a file of the same size:
+* **Images:** in **Assets**, the folder "Site images" (`public/meta/`). Each file has a fixed name and size. To change one, select it, open the menu with the three dots, and use **Replace** with a file of the same size (the panel at the right shows the size of the file that is there):
 
   | File | Size | Use |
   |---|---|---|
