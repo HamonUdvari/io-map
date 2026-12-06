@@ -13,7 +13,8 @@
 //
 // Actions of a rule (column `action`):
 //   setIdentifier  the rows that match get the identifier `newUniqueName`
-//   dropRows       the rows that match go away (a second copy of one entity)
+//   dropRows       the rows that match go away: a second copy of the entry
+//                  `newUniqueName`, which stays and must have the same years
 // A rule matches on `uniqueName`, and on `nameEN` when the rule has one.
 //
 // The script stops on a rule that matches no row. After a new delivery the
@@ -79,6 +80,18 @@ for (const rule of rules) {
     if (clash.length > 0) fail(`${rule.id}: ${JSON.stringify(rule.newUniqueName)} has rows for ${spans(clash)} already`);
   }
 
+  if (rule.action === "dropRows") {
+    // The rows are a second copy of the entry `newUniqueName`. That entry
+    // must be there for each of the years. Without this test, the rule takes
+    // the entity off the site when the partners delete the other copy.
+    if (!rule.newUniqueName) fail(`${rule.id}: dropRows needs the entry that stays in newUniqueName`);
+    const kept = new Set(rows.filter((row) => row.uniqueName === rule.newUniqueName && !hit.includes(row)).map((row) => +row.year));
+    const missing = [...new Set(hitYears)].filter((year) => !kept.has(year));
+    if (missing.length > 0) fail(`${rule.id}: the entry that stays, ${JSON.stringify(rule.newUniqueName)}, has no row for ${spans(missing)}`);
+  }
+
+  // a typing error in newUniqueName makes a new entry: the summary shows it
+  const isNew = !rows.some((row) => row.uniqueName === rule.newUniqueName && !hit.includes(row));
   for (const row of hit) {
     changes.push({
       correction: rule.id,
@@ -86,14 +99,17 @@ for (const rule of rules) {
       year: row.year,
       uniqueName: row.uniqueName,
       nameEN: row.nameEN,
-      newUniqueName: rule.action === "setIdentifier" ? rule.newUniqueName : "",
+      newUniqueName: rule.newUniqueName,
       reason: rule.reason
     });
   }
   if (rule.action === "setIdentifier") for (const row of hit) row.uniqueName = rule.newUniqueName;
   if (rule.action === "dropRows") rows = rows.filter((row) => !hit.includes(row));
 
-  const target = rule.action === "setIdentifier" ? ` -> ${JSON.stringify(rule.newUniqueName)}` : "";
+  const target =
+    rule.action === "setIdentifier"
+      ? ` -> ${JSON.stringify(rule.newUniqueName)}${isNew ? " (new entry)" : ""}`
+      : `, a copy of ${JSON.stringify(rule.newUniqueName)}`;
   summary.push(`  ${rule.id} ${rule.action}: ${hit.length} rows (${spans(hitYears)}) of ${JSON.stringify(rule.uniqueName)}${target}`);
 }
 
