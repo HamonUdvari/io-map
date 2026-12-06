@@ -26,3 +26,18 @@ export const Interactive: Story = {
     right: "100m",
   },
 };
+
+// With a pin button: on a device with a pointer it shows on hover or on
+// keyboard focus. A pinned row always shows it.
+export const WithPin: Story = {
+  args: {
+    name: "Afghanistan",
+    category: "pr",
+    onClick: () => {},
+    onTogglePin: () => {},
+  },
+};
+
+export const Pinned: Story = {
+  args: { ...WithPin.args, pinned: true },
+};

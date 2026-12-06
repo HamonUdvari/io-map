@@ -51,6 +51,7 @@
   --marker-hover-opacity: 75%; /* the same, under the pointer */
   --marker-selected-scale: 1.2; /* the selected marker; also the echo of a list row */
   --marker-selected-ring-width: 2px; /* the dark ring of the selected marker */
+  --marker-pinned-ring-width: 2px; /* the dark ring of a pinned organisation */
 
   /* The line of the information box: the border of the square chips ("In
      this infobox") and the line under each row of the facts. One value, so
@@ -76,9 +77,9 @@
   --panel-width: 24.3125rem; /* 389px */
 
   /* The space on the two sides of the title row of the drawer. The content
-     of the drawer uses the same value (the search field, the rows of the
-     list, and the infobox), so that it starts under the title and ends under
-     the close cross. */
+     of the drawer uses the same value (the controls of the list, its rows,
+     and the infobox), so that it starts under the title and ends under the
+     close cross. */
   --drawer-inset: calc(var(--spacing) * 4); /* 16px */
 
   --color-primary: var(--color-io-neutral-50);
@@ -184,6 +185,25 @@
     @apply inline-flex size-7.5 items-center justify-center p-0;
     @apply leading-none;
     @apply [text-box:trim-both_cap_alphabetic];
+  }
+
+  /* Figma "Button", outline=true: a pill with the line and the height of the
+     tabs and of the name filter (32px), for an action in a list — compose
+     with .button. The label is in the centre. The states of the pointer are
+     those of the round buttons of the drawer header: a light tint under the
+     pointer, dark and a little smaller while it is pressed. */
+  .button-outline {
+    @apply inline-flex min-h-8 items-center justify-center px-4 py-0 text-center;
+    @apply border-(length:--infobox-line-width) border-io-neutral-950 bg-io-neutral-50 text-io-neutral-950;
+    @apply transition-[background-color,color,scale] duration-100 motion-reduce:transition-none;
+
+    @variant hover {
+      @apply bg-[color-mix(in_oklab,var(--color-io-neutral-950)_10%,var(--color-io-neutral-50))];
+    }
+
+    @variant active {
+      @apply scale-[0.98] bg-io-neutral-950 text-io-neutral-50;
+    }
   }
 
   /* Figma "Desktop Zoom Buttons": the camera controls, grouped */
@@ -386,8 +406,8 @@
        and sets this variable) */
     --drawer-peek: calc(var(--spacing) * 12); /* 48px — the header strip */
     /* The half detent: the header of the list with its counts, and no more.
-       The sheet thus rests at the end of the counts, before the search
-       field: 20px for the grabber and the space below it, and five rows of
+       The sheet thus rests at the end of the counts, before the section
+       "Showing": 20px for the grabber and the space below it, and five rows of
        32px. One fixed value for the list and for an open organisation: the
        sheet does not move when the content changes. */
     --drawer-half: 11.25rem; /* 180px */
@@ -476,12 +496,6 @@
     .drawer-header-row {
       @apply my-auto flex items-center gap-2 px-(--drawer-inset);
 
-      /* with the close cross: the cross is a 48px wide box that sits flush
-         with the edge */
-      &:has(.drawer-close) {
-        @apply pr-0;
-      }
-
       /* the counts of the list: their rows go from edge to edge and bring
          their own side space */
       &:has(.category-counts) {
@@ -499,19 +513,6 @@
        the grabber on the sheet and at the top of the desktop panel */
     .drawer-header .category-counts {
       @apply pt-2;
-    }
-
-    /* the close cross (Figma "Drawer/Close"): at the end of the title row,
-       on all layouts. As tall as a one-line title (40px) and pinned to the
-       TOP of a wrapped title, so its icon centers on the first line */
-    .drawer-close {
-      @apply grid h-10 w-12 shrink-0 cursor-pointer place-items-center self-start;
-
-      /* the cross is flush with the edge of the drawer, which clips: draw
-         the focus ring inside the box */
-      &:focus-visible {
-        @apply -outline-offset-4;
-      }
     }
 
     .drawer-content {
@@ -760,9 +761,12 @@
     }
   }
 
-  /* Name filter (Figma "Search"): neutral pill, magnifier, muted placeholder */
+  /* Name filter (Figma "TextFilter"): a light pill with an outline, 32px
+     high, the funnel icon and a muted placeholder. The outline makes it a
+     field with an edge, so the edge is what aligns with the rows. */
   .text-filter {
-    @apply flex h-10 items-center gap-2 rounded-io-pill bg-io-neutral-50 p-2;
+    @apply flex h-8 items-center gap-2 rounded-io-pill bg-io-neutral-50 px-3;
+    @apply border-(length:--infobox-line-width) border-io-neutral-950;
     @apply cursor-text;
 
     /* the ring sits on the pill, like the category chips */
@@ -781,13 +785,112 @@
     }
   }
 
-  /* the filter's slot in the drawer: pinned above the scrolling list, panel
-     background so rows slide under. The field has the colour of the panel,
-     so its edge does not show: what must start under the title is its
-     magnifier. The slot is thus narrower than the inset by the inner space
-     of the field (2 units). */
-  .org-filter {
-    @apply sticky top-0 z-10 bg-io-neutral-50 px-[calc(var(--drawer-inset)-var(--spacing)*2)] py-2;
+  /* Tabs (Figma "Tabs", "Tabs/Item"): choices side by side in one frame with
+     round ends, each with the same width. The frame is a fieldset and each
+     choice is a label with a radio button that is not on the screen. The
+     look comes from the checked input, so the look and the state cannot
+     disagree. 32px high with its line, as the name filter. */
+  .tabs {
+    /* a fieldset is at least as wide as its content: let it shrink */
+    @apply grid min-w-0 auto-cols-fr grid-flow-col;
+    @apply rounded-io-pill border-(length:--infobox-line-width) border-io-neutral-950 bg-io-neutral-50;
+
+    .tabs-item {
+      /* relative: the radio button and the larger target stay inside */
+      @apply relative grid min-h-7.5 cursor-pointer place-items-center px-3 select-none;
+      @apply text-center text-io-base text-io-neutral-950;
+      @apply first-of-type:rounded-s-full last-of-type:rounded-e-full;
+      @apply transition-[background-color,color] duration-100 motion-reduce:transition-none;
+      /* a finger gets a larger target (40px) than the frame */
+      @apply after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''];
+
+      /* a light tint under the pointer, only on a choice that is not
+         selected */
+      @variant hover {
+        &:not(:has(:checked)) {
+          @apply bg-io-neutral-950/10;
+        }
+      }
+
+      /* selected: dark with light text, as the pinned pin */
+      &:has(:checked) {
+        @apply bg-io-neutral-950 text-io-neutral-50;
+      }
+
+      /* the keyboard focus is on the radio button: the ring goes on the
+         choice, above the other choice */
+      &:has(:focus-visible) {
+        @apply z-10 outline-offset-2;
+        outline: auto;
+      }
+
+      /* forced colours (high contrast): the browser replaces the
+         backgrounds, and the selection is only a background. The system
+         colours of a selected item stay. */
+      @variant forced-colors {
+        &:has(:checked) {
+          @apply bg-[SelectedItem] text-[SelectedItemText] [forced-color-adjust:none];
+        }
+      }
+    }
+  }
+
+  /* Aside (Figma "Aside"): a note in the flow of the content. An icon, a
+     bold title and a short text on a light card with the corners of the
+     panel. No outline: it is not a control. */
+  .aside {
+    @apply flex items-start gap-2 rounded-io-panel bg-io-neutral-50 p-3;
+    @apply text-io-base text-io-neutral-950;
+
+    .aside-icon {
+      @apply shrink-0;
+    }
+
+    .aside-content {
+      @apply flex min-w-0 grow flex-col gap-0.5;
+    }
+
+    .aside-title {
+      @apply font-bold;
+    }
+  }
+
+  /* The head of a list (Figma "List/Controls"): the heading, the name filter
+     and the tabs on the grey of the table stripes. The grey ground joins
+     the controls to the rows that they act on, apart from the counts above.
+     Pinned above the scrolling list, so the rows slide under it. */
+  .list-controls {
+    @apply sticky top-0 z-10 flex flex-col gap-2 bg-io-neutral-100 px-(--drawer-inset) py-2;
+
+    .list-controls-heading {
+      @apply text-io-base font-bold text-io-neutral-950;
+    }
+  }
+
+  /* A list with no rows (Figma "List/Empty"): a note and its buttons, one
+     below the other, on the same grey ground. The element is always on the
+     page (the status region must be there before its text comes): it has a
+     size only when it holds a note. */
+  .list-empty {
+    @apply flex flex-col gap-2 bg-io-neutral-100;
+
+    &:has(.aside) {
+      @apply px-(--drawer-inset) pb-4;
+    }
+
+    .button-outline {
+      @apply w-full;
+    }
+  }
+
+  /* The end of the pinned list (Figma "List/Footer"): the button "Clear all
+     pins" on the grey ground, after the rows. */
+  .list-footer {
+    @apply flex flex-col bg-io-neutral-100 px-(--drawer-inset) pt-3 pb-4;
+
+    .button-outline {
+      @apply w-full;
+    }
   }
 
   .filter-panel {
@@ -848,6 +951,14 @@
       @apply bg-io-neutral-950/75 fill-io-neutral-950/75;
     }
 
+    /* A pinned organisation (Figma "Marker", state pinned): a dark ring.
+       It always shows, also when a filter would hide it, and it is never in
+       a cluster. Declared BEFORE the echo and the selection: a pinned marker
+       that is selected gets the scale of the selection too. */
+    &.marker-pinned {
+      @apply stroke-io-neutral-950 stroke-(length:--marker-pinned-ring-width);
+    }
+
     /* TODO(design): interim selected treatment — scale-up plus a dark ring
        until the real selected-marker style is decided; override here in one
        place */
@@ -879,7 +990,10 @@
 
   .table-item {
     @apply list-row items-center px-2;
-    @apply text-io-neutral-950 odd:bg-io-neutral-100 even:bg-io-neutral-50;
+    /* the first row is light, the second is grey: a list comes after a grey
+       ground (its heading and its controls), so a light first row gives a
+       clear edge between the two */
+    @apply text-io-neutral-950 odd:bg-io-neutral-50 even:bg-io-neutral-100;
 
     /* in the drawer (the list) and in the infobox (the nearest list) a row
        keeps its stripe from edge to edge; its content starts under the title
@@ -919,6 +1033,41 @@
       @apply grow [word-break:break-word];
     }
 
+    /* rows with a pin toggle: the clickable part moves into this element */
+    .table-item-main {
+      @apply flex min-w-0 grow items-center gap-2;
+
+      &[role="button"] {
+        @apply cursor-pointer select-none;
+      }
+    }
+
+    /* The pin button of a row. It is as high as the row and 32px wide, and
+       its icon ends at the right edge of the row content. On a device with a
+       pointer it shows on the row under the pointer, on keyboard focus, and
+       on a pinned row: 400 rows do not each carry an icon. A device with no
+       hover gets no hidden control: a row that is not pinned has no pin
+       there, and the pin button of the information box does the work. */
+    .table-item-pin {
+      @apply -my-1.5 -me-2 w-8 self-stretch opacity-0;
+      @apply transition-opacity duration-150 motion-reduce:transition-none;
+
+      &[aria-pressed="true"] {
+        @apply opacity-100;
+      }
+
+      @media (hover: none) {
+        &[aria-pressed="false"] {
+          @apply hidden;
+        }
+      }
+    }
+
+    &:hover .table-item-pin,
+    &:focus-within .table-item-pin {
+      @apply opacity-100;
+    }
+
     .table-item-right {
       @apply shrink-0 text-io-sm whitespace-nowrap;
     }
@@ -930,6 +1079,60 @@
 
   .table-header {
     @apply bg-io-neutral-50;
+  }
+
+  /* The pin button (Figma "PinButton"): a round pin. An outline when the
+     organisation is not pinned; filled when it is. */
+  .pin-button {
+    @apply grid shrink-0 cursor-pointer place-items-center text-io-neutral-950;
+
+    &[aria-pressed="true"] .pin-button-head {
+      @apply fill-current;
+    }
+  }
+
+  /* The two controls at the end of the header of an open organisation: the
+     pin and the close cross (Figma "PinButton" kind=circle, "Drawer/Close"
+     shape=circle). Each is an icon in a circle of 32px, with the line of the
+     chips. They stay on the first line of a title that wraps. A finger gets
+     a larger target (40px) than the circle. */
+  .drawer-pin,
+  .drawer-close {
+    @apply relative my-1 grid size-8 shrink-0 cursor-pointer place-items-center self-start rounded-full;
+    @apply border-(length:--infobox-line-width) border-io-neutral-950 text-io-neutral-950;
+    @apply after:absolute after:-inset-1 after:content-[''];
+    @apply transition-[background-color,color,scale] duration-100 motion-reduce:transition-none;
+
+    /* The states of the pointer (Figma property interaction). Each one has
+       its own look: a light tint under the pointer, and while it is pressed
+       a dark circle with a light icon, a little smaller. A device with no
+       hover gets no tint that stays after a tap. */
+    @variant hover {
+      @apply bg-io-neutral-950/10;
+    }
+
+    @variant active {
+      @apply scale-95 bg-io-neutral-950 text-io-neutral-50;
+    }
+  }
+
+  /* Pinned: the circle is dark, as the selected tab of the list.
+     It has this one look with the pointer on it too: a lighter step there
+     read as a third state of the pin. Declared after the states of the
+     pointer, so that it wins over the tint. */
+  .drawer-pin {
+    &[aria-pressed="true"] {
+      @apply bg-io-neutral-950 text-io-neutral-50;
+    }
+
+    /* While it is pressed, the pin has the look of the pinned pin: the head
+       is filled too. A dark circle with an empty head is a look that
+       belongs to no state. */
+    @variant active {
+      .pin-button-head {
+        @apply fill-current;
+      }
+    }
   }
 }
 
