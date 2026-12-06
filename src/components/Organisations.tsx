@@ -21,6 +21,7 @@ import {
   categoryKey,
   nameMatches,
   nameOf,
+  orgNameIn,
   nearestPresentYear,
 } from "../lib/orgs.js";
 import { t, compareNames } from "../lib/i18n.js";
@@ -225,7 +226,9 @@ export default function Organisations({
     })),
     ...absentPins.map((id) => ({
       id,
-      name: id,
+      // the name of the entry in this year, in the language of the page:
+      // the identifier is not a name (it is English, and it can differ)
+      name: orgNameIn(id, year.value),
       pinned: true,
       right: t("notOnMap", { year: year.value }),
     })),
