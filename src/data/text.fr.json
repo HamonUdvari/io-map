@@ -1,4 +1,11 @@
 {
+  "meta": {
+    "siteTitle": "Mapping Multilateral Geneva",
+    "metaDescription": "Carte interactive de la Genève multilatérale : représentations permanentes, organisations internationales et ONG, année par année depuis 1920.",
+    "aboutPageTitle": "À propos – {title}",
+    "metaAboutDescription": "À propos de Mapping Multilateral Geneva : le projet, sa méthodologie, ses sources et l’équipe.",
+    "metaImageAlt": ""
+  },
   "categories": {
     "labelPr": "Représentation permanente",
     "labelNgo": "Organisation non gouvernementale",
@@ -10,11 +17,9 @@
     "shortSpecial": ""
   },
   "navigation": {
-    "siteTitle": "Mapping Multilateral Geneva",
     "aboutOpen": "{title} : à propos du projet",
     "aboutClose": "{title} : retour à la carte",
-    "aboutTitle": "À propos",
-    "aboutPageTitle": "À propos – {title}"
+    "aboutTitle": "À propos"
   },
   "list": {
     "filterLegend": "Filtrer par catégorie d’organisation",

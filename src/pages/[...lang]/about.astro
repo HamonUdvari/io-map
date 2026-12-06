@@ -15,12 +15,15 @@ const lang = asLocale(Astro.params.lang);
 const title = savedText(lang, "aboutPageTitle", {
   title: savedText(lang, "siteTitle"),
 });
+// the About page has its own description, or the one of the site
+const description =
+  savedText(lang, "metaAboutDescription") || savedText(lang, "metaDescription");
 ---
 
 <!doctype html>
 <html lang={lang}>
   <head>
-    <Head title={title} path="about/" />
+    <Head title={title} lang={lang} description={description} path="about/" />
   </head>
   <body>
     <main>

@@ -1,41 +1,103 @@
 ---
-// The content of <head> that all pages share. It writes the settings that
-// are values of the stylesheet (the category colours and the look of a
-// marker) as CSS custom properties: src/lib/settings-css.js. A page that does
-// not use this component has no category colours.
+// The content of <head> that all pages share.
+//
+// - The settings that are values of the stylesheet (the category colours and
+//   the look of a marker), as CSS custom properties: src/lib/settings-css.js.
+//   A page that does not use this component has no category colours.
+// - The information about the page for the browser, for search engines and
+//   for shared links (issue #89): the title, the description, the address of
+//   the page, its other language, the icons and the image of a shared link.
+//   The texts are settings (group "meta" of the text files), and the images
+//   are files with fixed names (src/lib/site-images.js). The team changes
+//   both in the CMS.
 import { settingsCss } from "../lib/settings-css.js";
-import { LOCALES, DEFAULT_LOCALE } from "../lib/locale.js";
+import { savedFor, savedText } from "../lib/settings-saved.js";
+import { LOCALES, DEFAULT_LOCALE, LOCALE_TAGS } from "../lib/locale.js";
 import { pageUrl } from "../lib/page-url.js";
+import { SITE_IMAGES, siteImageUrl } from "../lib/site-images.js";
 
 interface Props {
   title: string;
+  /** the language of the page */
+  lang?: string;
+  /** one or two sentences about the page, for search engines and shared links */
+  description?: string;
   /** a page that search engines must not list */
   noindex?: boolean;
   /**
-   * A page that exists in each language: its place in the site ("" for the
-   * map, "about/"). The head then names the other languages of the page.
+   * A page of the site that exists in each language: its place in the site
+   * ("" for the map, "about/"). The head then has the address of the page,
+   * its other languages and the data for a shared link.
    */
   path?: string;
 }
 
-const { title, noindex = false, path } = Astro.props;
+const {
+  title,
+  lang = DEFAULT_LOCALE,
+  description,
+  noindex = false,
+  path,
+} = Astro.props;
+const absolute = (url: string) => new URL(url, Astro.site).href;
 // the same page in each language, as full addresses
 const versions =
   path == null
     ? []
     : LOCALES.map((language) => ({
         language,
-        href: new URL(pageUrl(language, path), Astro.site).href,
+        href: absolute(pageUrl(language, path)),
       }));
+const self = versions.find((v) => v.language === lang);
 const fallback = versions.find((v) => v.language === DEFAULT_LOCALE);
+// "en-GB" -> "en_GB": the form of the language for shared links
+const shareLocale = (language: string) =>
+  (LOCALE_TAGS as Record<string, string>)[language].replace("-", "_");
+const imageAlt = savedText(lang, "metaImageAlt");
+// the switch of the settings: off asks search engines not to list any page
+const listed = savedFor(lang).site.searchEngines && !noindex;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-{noindex && <meta name="robots" content="noindex" />}
 <title>{title}</title>
+{description && <meta name="description" content={description} />}
+{!listed && <meta name="robots" content="noindex" />}
+
+{/* the address of the page, and the same page in the other language */}
+{self && <link rel="canonical" href={self.href} />}
 {versions.map((v) => (
   <link rel="alternate" hreflang={v.language} href={v.href} />
 ))}
 {fallback && <link rel="alternate" hreflang="x-default" href={fallback.href} />}
+
+{/* the icons: the browser tab, the home screen of a phone */}
+<link rel="icon" href={siteImageUrl("favicon")} sizes="32x32" />
+<link rel="apple-touch-icon" href={siteImageUrl("touchIcon")} />
+<link rel="manifest" href={`${base}/site.webmanifest`} />
+
+{/* a shared link: what a social network or a message shows for the page */}
+{self && (
+  <>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={savedText(lang, "siteTitle")} />
+    <meta property="og:title" content={title} />
+    {description && <meta property="og:description" content={description} />}
+    <meta property="og:url" content={self.href} />
+    <meta property="og:locale" content={shareLocale(lang)} />
+    {LOCALES.filter((language) => language !== lang).map((language) => (
+      <meta property="og:locale:alternate" content={shareLocale(language)} />
+    ))}
+    <meta property="og:image" content={absolute(siteImageUrl("share"))} />
+    <meta property="og:image:width" content={String(SITE_IMAGES.share.width)} />
+    <meta
+      property="og:image:height"
+      content={String(SITE_IMAGES.share.height)}
+    />
+    {imageAlt && <meta property="og:image:alt" content={imageAlt} />}
+    <meta name="twitter:card" content="summary_large_image" />
+  </>
+)}
+
 <style is:inline set:html={settingsCss()}></style>

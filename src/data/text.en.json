@@ -1,4 +1,11 @@
 {
+  "meta": {
+    "siteTitle": "Mapping Multilateral Geneva",
+    "metaDescription": "An interactive map of multilateral Geneva: permanent representations, international organisations and NGOs, year by year since 1920.",
+    "aboutPageTitle": "About — {title}",
+    "metaAboutDescription": "About Mapping Multilateral Geneva: the project, its methodology, its sources and the team.",
+    "metaImageAlt": ""
+  },
   "categories": {
     "labelPr": "Permanent Representation",
     "labelNgo": "Non-governmental Organisation",
@@ -10,11 +17,9 @@
     "shortSpecial": ""
   },
   "navigation": {
-    "siteTitle": "Mapping Multilateral Geneva",
     "aboutOpen": "{title}: about the project",
     "aboutClose": "{title}: back to the map",
-    "aboutTitle": "About",
-    "aboutPageTitle": "About — {title}"
+    "aboutTitle": "About"
   },
   "list": {
     "filterLegend": "Filter by organisation category",

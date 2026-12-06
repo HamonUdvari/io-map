@@ -30,7 +30,12 @@ const title = savedText(lang, "siteTitle");
 <!doctype html>
 <html lang={lang}>
   <head>
-    <Head title={title} path="" />
+    <Head
+      title={title}
+      lang={lang}
+      description={savedText(lang, "metaDescription")}
+      path=""
+    />
   </head>
   <body class="grid grid-cols-1 grid-rows-1">
     <MapCanvas

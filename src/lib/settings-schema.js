@@ -63,6 +63,14 @@ export const SETTINGS_GROUPS = [
     open: false,
   },
   { group: "basemap", label: "Basemap", file: "settings", open: false },
+  { group: "site", label: "Site", file: "settings", open: false, panel: false },
+  {
+    group: "meta",
+    label: "Site information (browser tab, search engines, shared links)",
+    file: "text",
+    open: false,
+    panel: false,
+  },
   { group: "categories", label: "Categories", file: "text", open: false },
   {
     group: "navigation",
@@ -190,11 +198,49 @@ const SENTENCE_FIELDS = [
   };
 });
 
+// The information about the site for the browser, for search engines and for
+// shared links (issue #89). The page head writes it (src/components/Head.astro).
+/** @type {SettingField[]} */
+const META_FIELDS = [
+  {
+    key: "siteTitle",
+    label: "Title of the site",
+    hint: "The title in the header of the page, in the browser tab, in search results and in shared links.",
+  },
+  {
+    key: "metaDescription",
+    label: "Description of the site",
+    hint: "One or two sentences, 160 characters at most. Search engines and shared links show it below the title.",
+  },
+  {
+    key: "aboutPageTitle",
+    label: "About page: title of the browser tab",
+    hint: "The text can have: {title}.",
+    placeholders: ["title"],
+  },
+  {
+    key: "metaAboutDescription",
+    label: "About page: description",
+    hint: "As the description of the site, for the About page. Empty: the About page has the description of the site.",
+    optional: true,
+  },
+  {
+    key: "metaImageAlt",
+    label: "Image of a shared link: what it shows",
+    hint: "One sentence for a person who cannot see the image (the file share-image.png in Assets, “Site images”). Empty: no text.",
+    optional: true,
+  },
+].map((field) => ({
+  group: "meta",
+  type: "text",
+  placeholders: [],
+  ...field,
+}));
+
 // The texts of the interface: [group, key, where the text shows, the
 // placeholders it can have]. Use them with t() (src/lib/i18n.js).
 /** @type {SettingField[]} */
 const UI_FIELDS = [
-  ["navigation", "siteTitle", "Title of the site"],
   [
     "navigation",
     "aboutOpen",
@@ -208,12 +254,6 @@ const UI_FIELDS = [
     ["title"],
   ],
   ["navigation", "aboutTitle", "About: heading for screen readers"],
-  [
-    "navigation",
-    "aboutPageTitle",
-    "About page: title of the browser tab",
-    ["title"],
-  ],
   [
     "list",
     "filterLegend",
@@ -602,6 +642,14 @@ export const SETTINGS_SCHEMA = [
     max: 1,
     step: 0.01,
   },
+  {
+    group: "site",
+    key: "searchEngines",
+    label: "Search engines can list the site",
+    hint: "Off: each page asks search engines not to list it. Use this while the site is not ready for the public.",
+    type: "boolean",
+  },
+  ...META_FIELDS,
   ...CATEGORY_FIELDS,
   ...UI_FIELDS,
   ...SENTENCE_FIELDS,
