@@ -1,0 +1,21 @@
+---
+// The content of <head> that all pages share. It writes the settings that
+// are values of the stylesheet (the category colours and the look of a
+// marker) as CSS custom properties: src/lib/settings-css.js. A page that does
+// not use this component has no category colours.
+import { settingsCss } from "../lib/settings-css.js";
+
+interface Props {
+  title: string;
+  /** a page that search engines must not list */
+  noindex?: boolean;
+}
+
+const { title, noindex = false } = Astro.props;
+---
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+{noindex && <meta name="robots" content="noindex" />}
+<title>{title}</title>
+<style is:inline set:html={settingsCss()}></style>

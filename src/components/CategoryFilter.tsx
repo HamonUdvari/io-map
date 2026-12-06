@@ -1,21 +1,17 @@
 import clsx from "clsx";
-import { CATEGORY_ORDER, CATEGORY_LABELS } from "../lib/categories.js";
+import { categoryList } from "../lib/categories.js";
 
 export type Category = { id: string; label: string };
 
-// The organisation categories (Figma "CategoryFilter"), in display order,
-// with their labels from src/lib/categories.js.
-export const CATEGORIES: Category[] = CATEGORY_ORDER.map((id) => ({
-  id,
-  label: CATEGORY_LABELS[id],
-}));
-
 // Marker-type filter: native checkboxes (kept accessible via sr-only) inside
 // pill labels — Space toggles, state is announced, no hand-written ARIA.
+// Without `categories`: the organisation categories (Figma "CategoryFilter"),
+// in display order, with their labels from the settings
+// (src/lib/categories.js).
 export default function CategoryFilter({
   selected,
   onToggle,
-  categories = CATEGORIES,
+  categories = categoryList(),
   class: className,
 }: {
   selected: string[];

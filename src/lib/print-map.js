@@ -13,8 +13,9 @@ import layersData from "../../docs/data/swisstopo-layers.json";
 
 // Every knob of the export. Sizes are in output px (3600 px = 12 in at 300 dpi).
 // The export gives three frames and two forms of the Institute: the partners
-// and their design team choose. The colours are also in the style block of
-// each SVG, where they can change them.
+// and their design team choose. The colours are the category colours of the
+// site (the saved settings, group "colors"). They are also in the style block
+// of each SVG, where the design team can change them.
 export const PRINT_PARAMS = {
   size: 3600,
   inches: 12,
@@ -43,23 +44,23 @@ export const PRINT_PARAMS = {
     {
       id: "non-governmental-organisations",
       category: "Non-governmental Organisation",
-      fill: "#7fc97f",
+      fill: SETTINGS.colors.colorNgo,
     },
     {
       id: "permanent-representations",
       category: "Permanent Representation",
-      fill: "#fdc086",
+      fill: SETTINGS.colors.colorPr,
     },
     {
       id: "international-organisations",
       category: "International Organisation",
-      fill: "#beaed4",
+      fill: SETTINGS.colors.colorIo,
     },
   ],
   instituteGroup: {
     id: "graduate-institute",
     category: "Special Category",
-    fill: "#f0027f", // the colour of the fourth category on the site
+    fill: SETTINGS.colors.colorSpecial,
   },
   stroke: "#f8f8f8",
   concurrency: 8, // parallel tile requests

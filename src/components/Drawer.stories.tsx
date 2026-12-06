@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/preact-vite";
 import { useSignal } from "@preact/signals";
 import CategoryCounts from "./CategoryCounts";
-import { CATEGORIES } from "./CategoryFilter";
+import { categoryList } from "../lib/categories.js";
 import Drawer from "./Drawer";
 
 const meta = {
@@ -35,7 +35,7 @@ const listHeader = (
     title="Organisations"
     titleId={listTitleId}
     all={{ count: 44, total: 200 }}
-    counts={CATEGORIES.map((c, i) => ({
+    counts={categoryList().map((c, i) => ({
       category: c.id,
       label: c.label,
       count: [22, 14, 7, 1][i],

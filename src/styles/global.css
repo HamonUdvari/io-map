@@ -32,25 +32,25 @@
   --color-io-neutral-100: #ececec; /* missing from the Figma ramp */
   --color-io-neutral-500: #808080;
   --color-io-neutral-950: #101010;
-  /* Category colors (Figma: primary/secondary/tertiary, in this order) */
-  --color-io-pr-500: #fdc086; /* Permanent Representations */
-  --color-io-ngo-500: #7fc97f; /* Non-governmental Organisations */
-  --color-io-io-500: #beaed4; /* International Organisations */
-  /* The fourth category (the Graduate Institute and its predecessors; Figma:
-     special). All four colours are from the d3 scheme "Accent". The magenta is
-     the one free colour of the set that shows as a dot on white and keeps
-     neutral-950 text readable on a tinted drawer. The colours become
-     parameters of the CMS (issue #53). */
-  --color-io-special-500: #f0027f;
+  /* Category colours (Figma: primary/secondary/tertiary, special). The
+     colours are settings: the team changes them in the CMS (issue #53). The
+     values are in src/data/map-settings.json, group "colors", and each page
+     writes them as these custom properties (src/lib/settings-css.js). The
+     lines here only give the names, so that the utilities exist (bg-io-pr-500).
+     The grey shows only if a page does not write the values. */
+  --color-io-pr-500: #808080; /* Permanent Representations */
+  --color-io-ngo-500: #808080; /* Non-governmental Organisations */
+  --color-io-io-500: #808080; /* International Organisations */
+  --color-io-special-500: #808080; /* the Graduate Institute and its predecessors */
 
-  /* The look of a map marker (.marker). Each value is a setting
-     (src/lib/settings-schema.js, group "markerStyle"): the tuning panel
-     changes it live. */
-  --marker-outline-width: 1px; /* the light line around each circle */
-  --marker-opacity: 100%; /* the fill of a category marker */
-  --marker-hover-opacity: 75%; /* the same, under the pointer */
-  --marker-selected-scale: 1.2; /* the selected marker; also the echo of a list row */
-  --marker-selected-ring-width: 2px; /* the dark ring of the selected marker */
+  /* The look of a map marker (.marker): five settings of the group
+     "markerStyle", written by each page in the same way. Their names:
+     --marker-outline-width (the light line around each circle),
+     --marker-opacity (the fill of a category marker),
+     --marker-hover-opacity (the same, under the pointer),
+     --marker-selected-scale (the selected marker; also the echo of a list row),
+     --marker-selected-ring-width (the dark ring of the selected marker).
+     The tuning panel (?tune) changes them live. */
   --marker-pinned-ring-width: 2px; /* the dark ring of a pinned organisation */
 
   /* The line of the information box: the border of the square chips ("In

@@ -1,24 +1,26 @@
 // The settings that the team can change without a change of the code. This
-// list says what each setting is. It drives the tuning panel (?tune,
-// src/lib/tuning-panel.js). Later the same list gives the fields of the CMS
-// (issue #53).
+// list says what each setting is. It drives three things: the fields of the
+// CMS (src/lib/cms-config.js, issue #53), the tuning panel (?tune,
+// src/lib/tuning-panel.js) and the check of the saved values
+// (src/lib/settings-saved.js).
 //
-// A setting has its saved value in one of two places:
-// - in src/data/map-settings.json: group = the object in the file, key = the
-//   name of the field;
-// - in src/styles/global.css, when the field has `cssVar`: the value is that
-//   CSS custom property, with `unit` after the number.
+// The saved value of a setting is in a data file: group = the object in the
+// file, key = the name of the field. The group says which file (`file`):
+// - "settings": src/data/map-settings.json, the numbers, switches and colours;
+// - "text": src/data/text.en.json, the words (labels and sentences).
+// A field with `cssVar` is a value of the stylesheet: the pages write it as
+// that CSS custom property, with `unit` after the number
+// (src/lib/settings-css.js).
 //
 // A key is also the name of the value in the address of the page
 // (?clusterRadius=60), so each key occurs only once in the list.
-import { CATEGORY_LABELS } from "./categories.js";
 import { SENTENCES } from "./sentences.js";
 
 /**
  * @typedef {object} SettingField
  * @property {string} group
  * @property {string} key
- * @property {string} label the name in the panel
+ * @property {string} label the name in the CMS and in the panel
  * @property {string} hint one sentence that says what the value does
  * @property {"number" | "boolean" | "color" | "text"} type
  * @property {"int" | "float"} [valueType] for a number
@@ -27,17 +29,75 @@ import { SENTENCES } from "./sentences.js";
  * @property {number} [step]
  * @property {string} [cssVar] the CSS custom property that holds the value
  * @property {string} [unit] the unit of the value in CSS ("px", "%")
+ * @property {boolean} [optional] a text that can be empty
+ * @property {string[]} [placeholders] a sentence: the placeholders it can have
  */
 
-// The groups, in the order of the panel. `open`: the panel shows the group
-// open at the start.
+// The groups, in the order of the CMS and of the panel. `file`: the data file
+// that holds the values of the group. `open`: the panel shows the group open
+// at the start.
 export const SETTINGS_GROUPS = [
-  { group: "markers", label: "Clusters and dots", open: true },
-  { group: "markerStyle", label: "Marker style", open: false },
-  { group: "colors", label: "Category colours", open: false },
-  { group: "nearest", label: "Nearest organisations", open: false },
-  { group: "basemap", label: "Basemap", open: false },
-  { group: "sentences", label: "Sentences of the infobox", open: false },
+  {
+    group: "markers",
+    label: "Clusters and dots",
+    file: "settings",
+    open: true,
+  },
+  {
+    group: "markerStyle",
+    label: "Marker style",
+    file: "settings",
+    open: false,
+  },
+  { group: "colors", label: "Category colours", file: "settings", open: false },
+  {
+    group: "nearest",
+    label: "Nearest organisations",
+    file: "settings",
+    open: false,
+  },
+  { group: "basemap", label: "Basemap", file: "settings", open: false },
+  { group: "categories", label: "Categories", file: "text", open: false },
+  {
+    group: "sentences",
+    label: "Sentences of the infobox",
+    file: "text",
+    open: false,
+  },
+];
+
+// The four categories, with the name that the CMS and the panel show for them.
+// These names are fixed: the labels on the site are settings themselves (group
+// "categories"). `suffix` makes the keys: colorPr, labelPr, shortPr.
+// The first colours are from the d3 scheme "Accent". Its magenta is for the
+// Graduate Institute: it shows as a dot on white and keeps dark text readable
+// on a tinted information box.
+const CATEGORIES = [
+  { category: "pr", suffix: "Pr", name: "Permanent Representations" },
+  { category: "ngo", suffix: "Ngo", name: "Non-governmental Organisations" },
+  { category: "io", suffix: "Io", name: "International Organisations" },
+  { category: "special", suffix: "Special", name: "Graduate Institute" },
+];
+
+// The words of each category: the label (filter chips, the category row of
+// the information box) and the short name (in brackets before a title).
+/** @type {SettingField[]} */
+const CATEGORY_FIELDS = [
+  ...CATEGORIES.map(({ suffix, name }) => ({
+    group: "categories",
+    key: `label${suffix}`,
+    label: `${name}: label`,
+    hint: "The name of this category on the filter chip and in the information box.",
+    type: /** @type {const} */ ("text"),
+  })),
+  ...CATEGORIES.map(({ suffix, name }) => ({
+    group: "categories",
+    key: `short${suffix}`,
+    label: `${name}: short name`,
+    hint: "The short name in brackets before the title of an organisation, as in [PR]. Empty: the title has no short name.",
+    type: /** @type {const} */ ("text"),
+    optional: true,
+  })),
 ];
 
 // The sentences of the information box (src/lib/sentences.js): one text for
@@ -83,6 +143,7 @@ const SENTENCE_FIELDS = [
         ? `The sentence can have: ${placeholders.join(", ")}.`
         : "The sentence has no placeholder.",
     type: "text",
+    placeholders: SENTENCES[key],
   };
 });
 
@@ -276,17 +337,12 @@ export const SETTINGS_SCHEMA = [
     cssVar: "--marker-selected-ring-width",
     unit: "px",
   },
-  ...[
-    ["pr", "colorPr"],
-    ["ngo", "colorNgo"],
-    ["io", "colorIo"],
-    ["special", "colorSpecial"],
-  ].map(
-    ([category, key]) =>
+  ...CATEGORIES.map(
+    ({ category, suffix, name }) =>
       /** @type {SettingField} */ ({
         group: "colors",
-        key,
-        label: CATEGORY_LABELS[category],
+        key: `color${suffix}`,
+        label: name,
         hint: "The colour of this category: dots, clusters, filter chips, list dots and the tinted information box.",
         type: "color",
         cssVar: `--color-io-${category}-500`,
@@ -336,5 +392,6 @@ export const SETTINGS_SCHEMA = [
     max: 1,
     step: 0.01,
   },
+  ...CATEGORY_FIELDS,
   ...SENTENCE_FIELDS,
 ];

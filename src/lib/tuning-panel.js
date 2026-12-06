@@ -3,9 +3,9 @@
 // address has ?tune, and the page loads this file (and the library lil-gui)
 // only then.
 // The address bar always holds the current values, so a link to a set of
-// values can be sent. A value that is good becomes the saved value: in
-// src/data/map-settings.json, or in src/styles/global.css for a setting with
-// `cssVar`.
+// values can be sent. A value that is good becomes the saved value: in the
+// CMS, or directly in its data file (src/data/map-settings.json for a number,
+// a switch or a colour, src/data/text.en.json for words).
 import GUI from "lil-gui";
 import { batch } from "@preact/signals";
 import { SETTINGS_GROUPS, SETTINGS_SCHEMA } from "./settings-schema.js";

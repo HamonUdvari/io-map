@@ -4,14 +4,16 @@
 // replaces the saved one when the page loads. The tuning panel (?tune,
 // src/lib/tuning-panel.js) changes values while the page is open.
 import { signal } from "@preact/signals";
-import saved from "../data/map-settings.json";
+import { SAVED } from "./settings-saved.js";
 import { SETTINGS_SCHEMA } from "./settings-schema.js";
 
 /** @typedef {import("./settings-schema.js").SettingField} SettingField */
 
-// The values that are not in CSS, by group. Read them at the moment of use
+// The values, by group. Read them at the moment of use
 // (SETTINGS.markers.clusterRadius), not once at the start: they can change.
-export const SETTINGS = structuredClone(saved);
+// A setting with `cssVar` is different: its live value is the CSS custom
+// property of the page (getSetting), and the value here stays the saved one.
+export const SETTINGS = structuredClone(SAVED);
 // the same object, for the access by the group and the key of a field
 /** @type {Record<string, Record<string, any>>} */
 const byGroup = SETTINGS;
@@ -68,9 +70,7 @@ export function resetSetting(field) {
     document.documentElement.style.removeProperty(field.cssVar);
     return;
   }
-  /** @type {Record<string, Record<string, any>>} */
-  const savedByGroup = saved;
-  byGroup[field.group][field.key] = savedByGroup[field.group][field.key];
+  byGroup[field.group][field.key] = SAVED[field.group][field.key];
   settingsVersion.value += 1;
 }
 
@@ -89,8 +89,10 @@ export function parseSetting(field, text) {
   }
   if (field.type === "color")
     return /^#[0-9a-f]{6}$/i.test(text) ? text : undefined;
-  // a sentence: any text that is not empty
-  if (field.type === "text") return text.trim() === "" ? undefined : text;
+  // a label or a sentence: any text; an empty one only where the field
+  // permits it
+  if (field.type === "text")
+    return text.trim() === "" && !field.optional ? undefined : text;
   if (text === "" || !isFinite(+text)) return undefined;
   const value = field.valueType === "int" ? Math.round(+text) : +text;
   return Math.min(

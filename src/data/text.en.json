@@ -1,0 +1,41 @@
+{
+  "categories": {
+    "labelPr": "Permanent Representation",
+    "labelNgo": "Non-governmental Organisation",
+    "labelIo": "International Organisation",
+    "labelSpecial": "Graduate Institute",
+    "shortPr": "PR",
+    "shortNgo": "NGO",
+    "shortIo": "IO",
+    "shortSpecial": ""
+  },
+  "sentences": {
+    "eventAddressChange": "Address changed to {address}",
+    "eventAddressChangePlain": "Address changed",
+    "eventRepresentativeChange": "{representative} named new representative",
+    "eventRepresentativeChangePlain": "New representative named",
+    "eventRepresentativeVacant": "Representation vacant",
+    "eventNameChange": "Renamed {name}",
+    "eventNameChangePlain": "Renamed",
+    "eventEstablished": "Established in Geneva",
+    "eventReopened": "Reopened in Geneva",
+    "eventClosed": "Closed",
+    "eventInformationUnavailable": "No address in the sources for this year",
+    "eventSucceeds": "Continues {names}",
+    "eventSplitFrom": "Split from {names}",
+    "eventMergedFrom": "Formed by the merger of {names}",
+    "eventAbsorbed": "Took in {names}",
+    "eventSucceededBy": "Continues as {names}",
+    "eventSplitInto": "Split into {names}",
+    "eventMergedInto": "Merged into {names}",
+    "eventAbsorbedBy": "Merged into {names}",
+    "statusPresent": "Present in Geneva",
+    "statusPresentNoAddress": "Present in Geneva, address not known",
+    "statusNotYet": "Not yet in Geneva, first recorded in {first}",
+    "statusClosed": "Closed in {year}",
+    "statusClosedBack": "Closed in {year}, back in {back}",
+    "statusEnded": "Ended in {year}",
+    "statusNoInformation": "No information after {year}",
+    "statusGap": "Not recorded between {before} and {after}"
+  }
+}

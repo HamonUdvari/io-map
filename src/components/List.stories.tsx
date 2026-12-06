@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/preact-vite";
 import { useMemo } from "preact/hooks";
 import { useSignal } from "@preact/signals";
 import CategoryCounts from "./CategoryCounts";
-import { CATEGORIES } from "./CategoryFilter";
+import { categoryList } from "../lib/categories.js";
 import Drawer, { type DrawerState } from "./Drawer";
 import ListControls, { type ListTab } from "./ListControls";
 import ListEmpty, { type ListEmptyKind } from "./ListEmpty";
@@ -67,7 +67,7 @@ function ListExample({
             title="Organisations"
             titleId={titleId}
             all={{ count: visible.length, total: all.length }}
-            counts={CATEGORIES.map((c) => ({
+            counts={categoryList().map((c) => ({
               category: c.id,
               label: c.label,
               count: inCategory(visible, c.id),

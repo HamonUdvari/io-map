@@ -12,19 +12,13 @@ import {
   relationsOf,
   RELATION_EVENTS,
 } from "./orgs.js";
-import { CATEGORY_LABELS } from "./categories.js";
+import { categoryLabel, categoryShort } from "./categories.js";
 import { SETTINGS } from "./settings.js";
 import { fillSentence, sentenceText } from "./sentences.js";
 import { haversineMeters, formatDistance } from "../../docs/lib/io-data.js";
 
 // literal "no" is the sheet's explicit none placeholder
 const hasContent = (s) => Boolean(s) && String(s).trim().toLowerCase() !== "no";
-
-const PREFIXES = {
-  "Permanent Representation": "PR",
-  "International Organisation": "IO",
-  "Non-governmental Organisation": "NGO",
-};
 
 // the sheet's placeholder for an unknown address — not an address to show
 const NO_ADDRESS = "informationunavailable";
@@ -88,9 +82,10 @@ export function orgInfo(id, year) {
     nameFR: hasContent(row.nameFR) ? row.nameFR : null,
     // the label of the category, as on the filter chip; a value without a
     // category shows as it is in the data
-    category: CATEGORY_LABELS[categoryKey(row)] ?? row.filterCategory,
+    category: categoryLabel(categoryKey(row)) ?? row.filterCategory,
     key: categoryKey(row),
-    prefix: PREFIXES[row.filterCategory] ?? null,
+    // the short name of the category, a setting; null: the category has none
+    prefix: categoryShort(categoryKey(row)),
     region: hasContent(row.filterRegion) ? row.filterRegion : null,
     address,
     addressYear: addressRow ? addressRow.year : null,

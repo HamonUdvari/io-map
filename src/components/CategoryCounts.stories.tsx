@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/preact-vite";
 import CategoryCounts from "./CategoryCounts";
-import { CATEGORIES } from "./CategoryFilter";
+import { categoryList } from "../lib/categories.js";
 
 // The numbers for the four categories of the site. Each pair is
 // [in the list, in the year]; the count of all is their sum.
@@ -9,7 +9,7 @@ const numbers = (pairs: [number, number][]) => ({
     count: pairs.reduce((n, pair) => n + pair[0], 0),
     total: pairs.reduce((n, pair) => n + pair[1], 0),
   },
-  counts: CATEGORIES.map((c, i) => ({
+  counts: categoryList().map((c, i) => ({
     category: c.id,
     label: c.label,
     count: pairs[i][0],

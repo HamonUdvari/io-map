@@ -13,6 +13,19 @@
     "jitterRadius": 10,
     "tipMaxRows": 8
   },
+  "markerStyle": {
+    "markerOutline": 1,
+    "markerOpacity": 100,
+    "markerHoverOpacity": 75,
+    "markerSelectedScale": 1.2,
+    "markerSelectedRing": 2
+  },
+  "colors": {
+    "colorPr": "#FDC086",
+    "colorNgo": "#7FC97F",
+    "colorIo": "#BEAED4",
+    "colorSpecial": "#F0027F"
+  },
   "nearest": {
     "nearestRadius": 500,
     "nearestMax": 50
@@ -20,34 +33,5 @@
   "basemap": {
     "lineTone": 0.62,
     "backgroundTone": 0.27
-  },
-  "sentences": {
-    "eventAddressChange": "Address changed to {address}",
-    "eventAddressChangePlain": "Address changed",
-    "eventRepresentativeChange": "{representative} named new representative",
-    "eventRepresentativeChangePlain": "New representative named",
-    "eventRepresentativeVacant": "Representation vacant",
-    "eventNameChange": "Renamed {name}",
-    "eventNameChangePlain": "Renamed",
-    "eventEstablished": "Established in Geneva",
-    "eventReopened": "Reopened in Geneva",
-    "eventClosed": "Closed",
-    "eventInformationUnavailable": "No address in the sources for this year",
-    "eventSucceeds": "Continues {names}",
-    "eventSplitFrom": "Split from {names}",
-    "eventMergedFrom": "Formed by the merger of {names}",
-    "eventAbsorbed": "Took in {names}",
-    "eventSucceededBy": "Continues as {names}",
-    "eventSplitInto": "Split into {names}",
-    "eventMergedInto": "Merged into {names}",
-    "eventAbsorbedBy": "Merged into {names}",
-    "statusPresent": "Present in Geneva",
-    "statusPresentNoAddress": "Present in Geneva, address not known",
-    "statusNotYet": "Not yet in Geneva, first recorded in {first}",
-    "statusClosed": "Closed in {year}",
-    "statusClosedBack": "Closed in {year}, back in {back}",
-    "statusEnded": "Ended in {year}",
-    "statusNoInformation": "No information after {year}",
-    "statusGap": "Not recorded between {before} and {after}"
   }
 }

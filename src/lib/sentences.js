@@ -1,13 +1,13 @@
 // The sentences of the information box: one template for each event of the
 // timeline and for each status. The words are settings (group "sentences" in
-// src/data/map-settings.json), so the team can change them without a change of
-// the code (issue #68).
+// src/data/text.en.json), so the team can change them in the CMS, without a
+// change of the code (issues #68 and #53).
 //
 // A template is text with placeholders in braces: "Split into {names}". This
 // file says which placeholders each sentence has, fills a template, and stops
 // the build when a saved template has a placeholder that does not exist.
 // It has no browser code: the map page runs it at build time, too.
-import saved from "../data/map-settings.json";
+import saved from "../data/text.en.json";
 
 // The placeholders of each sentence. {names} is a list of other entries: each
 // name is a link, and the list has the commas and the "and" of the language.
@@ -79,7 +79,7 @@ export function sentenceProblems(templates) {
 const problems = sentenceProblems(saved.sentences);
 if (problems.length > 0)
   throw new Error(
-    `src/data/map-settings.json, group "sentences": ${problems.join("; ")}`,
+    `src/data/text.en.json, group "sentences": ${problems.join("; ")}`,
   );
 
 /**

@@ -33,7 +33,7 @@ import ListControls, { type ListTab } from "./ListControls";
 import ListEmpty, { type ListEmptyKind } from "./ListEmpty";
 import ListFooter from "./ListFooter";
 import CategoryCounts from "./CategoryCounts";
-import { CATEGORIES } from "./CategoryFilter";
+import { categoryList } from "../lib/categories.js";
 
 // static strings — Tailwind's scanner cannot see composed class names
 const TINTS: Record<string, string> = {
@@ -246,7 +246,7 @@ export default function Organisations({
   const present = presentIn(year.value);
   const inCategory = (rows: any[], id: string) =>
     rows.filter((d: any) => categoryKey(d) === id).length;
-  const counts = CATEGORIES.map((c) => ({
+  const counts = categoryList().map((c) => ({
     category: c.id,
     label: c.label,
     count: inCategory(visible, c.id),
