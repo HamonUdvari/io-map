@@ -89,3 +89,5 @@ tags
 
 # Local working files (meeting notes, draft datasets) — kept out of the repo
 working/
+# the print images: large, made again with `make print-export`
+print-export/

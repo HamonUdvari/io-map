@@ -67,6 +67,39 @@ make geocode-audit                          # cross-check against the swisstopo 
 * `node scripts/geocode-audit.js --apply` writes the register position into the cache where Nominatim found only the street.
 * `docs/data/io-map-v2.csv` and `docs/data/geocode-v2.json` are frozen snapshots of the June 2026 dataset for the notebooks.
 
+### Print export
+
+`/print/` renders one still image of the map for a year (`?year=1927&frame=wide`): a layered SVG with the basemap, one layer of dots for each category and the Graduate Institute on top. The parameters are in `src/lib/print-map.js` (`PRINT_PARAMS`).
+
+```sh
+npm run dev          # in one terminal
+make print-export    # in another: 1927, 1975, 2025 in three frames -> print-export/ (about 5 minutes, 500 MB)
+```
+
+The images are large, so the folder `print-export/` is not in git (`.gitignore`): `make print-export` makes it again. Its layout:
+
+```
+print-export/
+  geneva-FRAME-ring-YEAR.svg     the Institute as a larger dot with a ring
+  geneva-FRAME-veil-YEAR.svg     a veil over the basemap and the other dots, the Institute in front
+  basemap/
+    geneva-FRAME-YEAR-basemap-dark.png   the picture that the two SVG files of a frame and year link
+```
+
+* All SVG files are side by side, 18 in all. The names put the files of one frame together, then the three years of one form.
+* Only the basemap pictures are in a subfolder. Keep the folder `basemap/` beside the SVG files: send `print-export/` as a whole.
+* The SVG files are small text files. All their colours are in the style block at their start: a change there changes all dots of a layer.
+
+The three frames. One frame is the same for the three years, so its three images compare:
+
+* `city`: 8 km around the city centre, at tile level 17. The most detail; 1 to 7 organisations are outside.
+* `wide`: 11.9 km around the same centre, at level 16.
+* `centred`: 10 km around the centre of the organisations of the three years, at level 16. The dots are in the middle of the image.
+
+More files, on request: `make print-export PRINT_FLAGS="--original --previews --embedded"` adds the basemap in the colours of swisstopo (in `basemap/`), a small picture of each image (in `preview/`), and the SVG files with the basemap inside (in `embedded/`). Other years or another folder: `make print-export PRINT_YEARS=1975 PRINT_OUT=somewhere`.
+
+With `--level`, the image has the size that the tile level gives, and the basemap is not resampled. The scans have real detail up to level 17 (0.83 m for each pixel): the city frame is then 9680 px. Level 18 is level 17 made larger. For the wide frame, level 16 (7199 px) is the practical limit: level 17 gives files that a vector program does not open well.
+
 Open data questions and assumptions to verify are tracked in [THINGS-TO-CHECK.md](THINGS-TO-CHECK.md).
 
 * `docs/io-map-v2.html` – previous main notebook: new dataset (1920–2025), category/sub-filters, year slider, historical overlays

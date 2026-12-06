@@ -55,4 +55,24 @@ zeitreise-editions:
 swisstopo-layers:
 	node scripts/swisstopo-layers.js
 
-.PHONY: dl-maps data clean-data correct-data data-diff geocode geocode-retry geocode-audit zeitreise-editions swisstopo-layers
+# Print images (issue #14): 1927, 1975 and 2025 in three frames, as SVG files in
+# the folder print-export/. All SVG files are side by side, and the basemap
+# pictures that they link are in print-export/basemap/. The pictures are large
+# (about 500 MB), so the folder is not in git (.gitignore): this target makes
+# it again.
+# It needs the dev server of the site: `npm run dev` in another terminal.
+# The city frame is at tile level 17, the most detail that the map scans have.
+# The two larger frames are at level 16: level 17 gives files that are too large.
+PRINT_OUT ?= print-export
+PRINT_BASE ?= http://localhost:4321/io-map/
+PRINT_YEARS ?= 1927,1975,2025
+# more files: --original --previews --embedded (scripts/export-print.js)
+PRINT_FLAGS ?=
+
+print-export:
+	@curl -sf -o /dev/null "$(PRINT_BASE)print/" || { echo "The dev server does not answer on $(PRINT_BASE). Start it with: npm run dev"; exit 1; }
+	node scripts/export-print.js --years $(PRINT_YEARS) --frames city --level 17 --out "$(PRINT_OUT)" --base "$(PRINT_BASE)" $(PRINT_FLAGS)
+	node scripts/export-print.js --years $(PRINT_YEARS) --frames wide --level 16 --out "$(PRINT_OUT)" --base "$(PRINT_BASE)" $(PRINT_FLAGS)
+	node scripts/export-print.js --years $(PRINT_YEARS) --frames centred --level 16 --out "$(PRINT_OUT)" --base "$(PRINT_BASE)" $(PRINT_FLAGS)
+
+.PHONY: dl-maps data clean-data correct-data data-diff geocode geocode-retry geocode-audit zeitreise-editions swisstopo-layers print-export
