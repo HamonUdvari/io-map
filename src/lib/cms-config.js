@@ -12,6 +12,7 @@
 // - A save is a commit to the main branch, and each commit to it is published.
 import { SETTINGS_GROUPS, SETTINGS_SCHEMA } from "./settings-schema.js";
 import { LOCALES, DEFAULT_LOCALE } from "./locale.js";
+import { SITE_IMAGES_FOLDER } from "./site-images.js";
 
 /** @typedef {import("./settings-schema.js").SettingField} SettingField */
 
@@ -123,6 +124,19 @@ export function cmsConfig({ siteUrl }) {
     // manage: the folder is the one for the dataset that the partners upload.
     media_folder: UPLOAD_FOLDER,
     public_folder: `/${UPLOAD_FOLDER}`,
+    // The images of the site (issue #89): the icons and the image of a shared
+    // link, in their own folder of the Asset Library. Each file has a fixed
+    // name and size (src/lib/site-images.js): an editor selects a file and
+    // uses "Replace". The CMS shows the size of the file that is there.
+    asset_collections: [
+      {
+        name: "site-images",
+        label: "Site images",
+        icon: "image",
+        media_folder: `/public/${SITE_IMAGES_FOLDER}`,
+        public_folder: `/${SITE_IMAGES_FOLDER}`,
+      },
+    ],
     singletons: [
       // The About text (issue #80): one free text for each language. The
       // file is Markdown with no front matter (format "raw"). The editor has
