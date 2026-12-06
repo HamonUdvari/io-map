@@ -123,23 +123,67 @@ export function cmsConfig({ siteUrl }) {
     // manage: the folder is the one for the dataset that the partners upload.
     media_folder: UPLOAD_FOLDER,
     public_folder: `/${UPLOAD_FOLDER}`,
-    singletons: Object.entries(ENTRIES).map(([file, entry]) => ({
-      ...entry,
-      format: "json",
-      // a list of values has no preview
-      editor: { preview: false },
-      fields: SETTINGS_GROUPS.filter((g) => g.file === file).map(
-        ({ group, label }) => ({
-          name: group,
-          label,
-          widget: "object",
-          collapsed: true,
-          ...(file === "text" && { i18n: true }),
-          fields: SETTINGS_SCHEMA.filter((f) => f.group === group).map((f) =>
-            cmsField(f, file === "text"),
-          ),
-        }),
-      ),
-    })),
+    singletons: [
+      // The About text (issue #80): one free text for each language. The
+      // file is Markdown with no front matter (format "raw"). The editor has
+      // only the formatting that the page can show: the build stops on any
+      // other element (src/lib/rehype-about-sections.js). The partners
+      // cannot add a page: this is the one text entry.
+      {
+        name: "about",
+        label: "About",
+        icon: "article",
+        file: "src/content/about/{{locale}}.md",
+        format: "raw",
+        i18n: true,
+        // no preview pane: the two languages show side by side
+        editor: { preview: false },
+        fields: [
+          {
+            name: "body",
+            label: "Text",
+            hint: "Each heading of the first level starts a numbered section. For a line break inside a paragraph, press Shift+Enter.",
+            widget: "richtext",
+            i18n: true,
+            modes: ["rich_text"],
+            buttons: [
+              "bold",
+              "italic",
+              "link",
+              "heading-two",
+              "heading-three",
+              "heading-four",
+              "bulleted-list",
+              "numbered-list",
+            ],
+            editor_components: [],
+            use_markdown_shortcuts: false,
+          },
+        ],
+      },
+      ...settingsEntries(),
+    ],
   };
+}
+
+// The entries for the settings: one for each data file.
+function settingsEntries() {
+  return Object.entries(ENTRIES).map(([file, entry]) => ({
+    ...entry,
+    format: "json",
+    // a list of values has no preview
+    editor: { preview: false },
+    fields: SETTINGS_GROUPS.filter((g) => g.file === file).map(
+      ({ group, label }) => ({
+        name: group,
+        label,
+        widget: "object",
+        collapsed: true,
+        ...(file === "text" && { i18n: true }),
+        fields: SETTINGS_SCHEMA.filter((f) => f.group === group).map((f) =>
+          cmsField(f, file === "text"),
+        ),
+      }),
+    ),
+  }));
 }
