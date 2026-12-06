@@ -3,9 +3,10 @@
 // A value in the address of the page (?clusterRadius=60&colorPr=%23ff0000)
 // replaces the saved one when the page loads. The tuning panel (?tune,
 // src/lib/tuning-panel.js) changes values while the page is open.
-import { signal } from "@preact/signals";
-import { SAVED } from "./settings-saved.js";
-import { SETTINGS_SCHEMA } from "./settings-schema.js";
+import { batch, signal } from "@preact/signals";
+import { locale, asLocale } from "./locale.js";
+import { savedFor } from "./settings-saved.js";
+import { SETTINGS_GROUPS, SETTINGS_SCHEMA } from "./settings-schema.js";
 
 /** @typedef {import("./settings-schema.js").SettingField} SettingField */
 
@@ -13,7 +14,8 @@ import { SETTINGS_SCHEMA } from "./settings-schema.js";
 // (SETTINGS.markers.clusterRadius), not once at the start: they can change.
 // A setting with `cssVar` is different: its live value is the CSS custom
 // property of the page (getSetting), and the value here stays the saved one.
-export const SETTINGS = structuredClone(SAVED);
+// The words (labels, sentences) are those of the language of the page.
+export const SETTINGS = structuredClone(savedFor(locale.value));
 // the same object, for the access by the group and the key of a field
 /** @type {Record<string, Record<string, any>>} */
 const byGroup = SETTINGS;
@@ -70,8 +72,29 @@ export function resetSetting(field) {
     document.documentElement.style.removeProperty(field.cssVar);
     return;
   }
-  byGroup[field.group][field.key] = SAVED[field.group][field.key];
+  byGroup[field.group][field.key] = savedFor(locale.value)[field.group][
+    field.key
+  ];
   settingsVersion.value += 1;
+}
+
+/**
+ * Change the language while the page is open: the words become the saved
+ * ones of that language. The site does not use this (the other language is
+ * another page); the Storybook has a language switch.
+ * @param {string} language
+ */
+export function setLocale(language) {
+  batch(() => {
+    // peek(): the caller can be a render, and it must not subscribe to the
+    // values that this function changes
+    const next = asLocale(language);
+    locale.value = next;
+    const saved = savedFor(next);
+    for (const { group, file } of SETTINGS_GROUPS)
+      if (file === "text") byGroup[group] = structuredClone(saved[group]);
+    settingsVersion.value = settingsVersion.peek() + 1;
+  });
 }
 
 /**

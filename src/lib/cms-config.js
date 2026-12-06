@@ -11,6 +11,7 @@
 //   the data.
 // - A save is a commit to the main branch, and each commit to it is published.
 import { SETTINGS_GROUPS, SETTINGS_SCHEMA } from "./settings-schema.js";
+import { LOCALES, DEFAULT_LOCALE } from "./locale.js";
 
 /** @typedef {import("./settings-schema.js").SettingField} SettingField */
 
@@ -25,11 +26,13 @@ const ENTRIES = {
     icon: "tune",
     file: "src/data/map-settings.json",
   },
+  // one file for each language: the CMS shows the languages side by side
   text: {
     name: "texts",
     label: "Texts",
     icon: "translate",
-    file: "src/data/text.en.json",
+    file: "src/data/text.{{locale}}.json",
+    i18n: true,
   },
 };
 
@@ -53,9 +56,15 @@ export function sentencePattern(placeholders) {
 /**
  * One setting as a field of the CMS.
  * @param {SettingField} field
+ * @param {boolean} translated the field has a value for each language
  */
-function cmsField(field) {
-  const base = { name: field.key, label: field.label, hint: field.hint };
+function cmsField(field, translated) {
+  const base = {
+    name: field.key,
+    label: field.label,
+    ...(field.hint && { hint: field.hint }),
+    ...(translated && { i18n: true }),
+  };
   if (field.type === "number")
     return {
       ...base,
@@ -104,6 +113,12 @@ export function cmsConfig({ siteUrl }) {
     site_url: siteUrl,
     display_url: siteUrl,
     app_title: "Mapping Multilateral Geneva: content",
+    // The languages of the words. Each language has its own text file.
+    i18n: {
+      structure: "multiple_files",
+      locales: LOCALES,
+      default_locale: DEFAULT_LOCALE,
+    },
     // The CMS requires a folder for files. The site has no pictures to
     // manage: the folder is the one for the dataset that the partners upload.
     media_folder: UPLOAD_FOLDER,
@@ -119,8 +134,9 @@ export function cmsConfig({ siteUrl }) {
           label,
           widget: "object",
           collapsed: true,
-          fields: SETTINGS_SCHEMA.filter((f) => f.group === group).map(
-            cmsField,
+          ...(file === "text" && { i18n: true }),
+          fields: SETTINGS_SCHEMA.filter((f) => f.group === group).map((f) =>
+            cmsField(f, file === "text"),
           ),
         }),
       ),

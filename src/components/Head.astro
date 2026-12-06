@@ -4,18 +4,38 @@
 // marker) as CSS custom properties: src/lib/settings-css.js. A page that does
 // not use this component has no category colours.
 import { settingsCss } from "../lib/settings-css.js";
+import { LOCALES, DEFAULT_LOCALE } from "../lib/locale.js";
+import { pageUrl } from "../lib/page-url.js";
 
 interface Props {
   title: string;
   /** a page that search engines must not list */
   noindex?: boolean;
+  /**
+   * A page that exists in each language: its place in the site ("" for the
+   * map, "about/"). The head then names the other languages of the page.
+   */
+  path?: string;
 }
 
-const { title, noindex = false } = Astro.props;
+const { title, noindex = false, path } = Astro.props;
+// the same page in each language, as full addresses
+const versions =
+  path == null
+    ? []
+    : LOCALES.map((language) => ({
+        language,
+        href: new URL(pageUrl(language, path), Astro.site).href,
+      }));
+const fallback = versions.find((v) => v.language === DEFAULT_LOCALE);
 ---
 
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 {noindex && <meta name="robots" content="noindex" />}
 <title>{title}</title>
+{versions.map((v) => (
+  <link rel="alternate" hreflang={v.language} href={v.href} />
+))}
+{fallback && <link rel="alternate" hreflang="x-default" href={fallback.href} />}
 <style is:inline set:html={settingsCss()}></style>

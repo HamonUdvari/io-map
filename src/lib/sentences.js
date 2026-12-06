@@ -1,13 +1,14 @@
 // The sentences of the information box: one template for each event of the
 // timeline and for each status. The words are settings (group "sentences" in
-// src/data/text.en.json), so the team can change them in the CMS, without a
-// change of the code (issues #68 and #53).
+// src/data/text.en.json and src/data/text.fr.json), so the team can change
+// them in the CMS, without a change of the code (issues #68, #53 and #76).
 //
 // A template is text with placeholders in braces: "Split into {names}". This
 // file says which placeholders each sentence has, fills a template, and stops
 // the build when a saved template has a placeholder that does not exist.
 // It has no browser code: the map page runs it at build time, too.
 import saved from "../data/text.en.json";
+import savedFr from "../data/text.fr.json";
 
 // The placeholders of each sentence. {names} is a list of other entries: each
 // name is a link, and the list has the commas and the "and" of the language.
@@ -76,32 +77,42 @@ export function sentenceProblems(templates) {
 
 // the saved templates must be correct: this stops the build, and it shows in
 // the dev server and in the Storybook
-const problems = sentenceProblems(saved.sentences);
-if (problems.length > 0)
-  throw new Error(
-    `src/data/text.en.json, group "sentences": ${problems.join("; ")}`,
-  );
+for (const [file, templates] of [
+  ["src/data/text.en.json", saved.sentences],
+  ["src/data/text.fr.json", savedFr.sentences],
+]) {
+  const problems = sentenceProblems(templates);
+  if (problems.length > 0)
+    throw new Error(`${file}, group "sentences": ${problems.join("; ")}`);
+}
 
 /**
  * One part of a sentence: plain text, or another entry (a link).
  * @typedef {string | {id: string, name: string}} SentencePart
  */
 
-// "A", "A and B", "A, B and C"
-// (British English, as the rest of the site: no comma before "and")
-const list = new Intl.ListFormat("en-GB", {
-  style: "long",
-  type: "conjunction",
-});
+// "A", "A and B", "A, B and C": the commas and the "and" of a language.
+// (British English, as the rest of the site: no comma before "and". French:
+// "A, B et C".)
+const lists = new Map();
+const listFormat = (tag) => {
+  if (!lists.has(tag))
+    lists.set(
+      tag,
+      new Intl.ListFormat(tag, { style: "long", type: "conjunction" }),
+    );
+  return lists.get(tag);
+};
 
 /**
  * A template with its values, as parts. A placeholder without a value stays
  * as it is in the text, so a wrong template shows and nothing breaks.
  * @param {string} template
  * @param {Record<string, string | number | {id: string, name: string}[]>} [values]
+ * @param {string} [tag] the language tag for a list of names ("en-GB", "fr-CH")
  * @returns {SentencePart[]}
  */
-export function fillSentence(template, values = {}) {
+export function fillSentence(template, values = {}, tag = "en-GB") {
   /** @type {SentencePart[]} */
   const parts = [];
   for (const part of template.split(PLACEHOLDER)) {
@@ -119,7 +130,7 @@ export function fillSentence(template, values = {}) {
     }
     // formatToParts keeps the order of the names: the nth element is the nth name
     let n = 0;
-    for (const piece of list.formatToParts(value.map((d) => d.name)))
+    for (const piece of listFormat(tag).formatToParts(value.map((d) => d.name)))
       parts.push(piece.type === "element" ? value[n++] : piece.value);
   }
   return parts;

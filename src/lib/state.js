@@ -51,6 +51,39 @@ export const togglePin = (id) =>
     : [...pinnedOrgs.value, id]);
 export const clearPins = () => (pinnedOrgs.value = []);
 
+// The language link loads another page (issue #76). The reader keeps the
+// year, the filters, the selection and the pins: a click on a link with
+// data-keep-state saves them for this tab, and the next page takes them once.
+// The identifiers are the same in all languages.
+const KEPT = "io-map:state-for-next-page";
+const kept = { year, categories, query, selectedOrg, pinnedOrgs };
+if (typeof sessionStorage !== "undefined") {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEPT) ?? "null");
+    sessionStorage.removeItem(KEPT);
+    for (const [name, value] of Object.entries(saved ?? {}))
+      if (name in kept) kept[name].value = value;
+  } catch {
+    // no storage, or a value that is not JSON: the page starts as usual
+  }
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest("a[data-keep-state]") == null) return;
+    try {
+      sessionStorage.setItem(
+        KEPT,
+        JSON.stringify(
+          Object.fromEntries(
+            Object.entries(kept).map(([name, s]) => [name, s.value]),
+          ),
+        ),
+      );
+    } catch {
+      // the storage is full or off: the next page starts as usual
+    }
+  });
+}
+
 // Map camera commands. UI-less for now: future buttons (and anything else)
 // call zoomIn()/zoomOut()/zoomToFit()/centerOn(); MapCanvas executes against
 // the map and consumes the command. "fit" frames every marker the map

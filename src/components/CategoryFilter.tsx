@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { categoryList } from "../lib/categories.js";
+import { t } from "../lib/i18n.js";
 
 export type Category = { id: string; label: string };
 
@@ -21,7 +22,7 @@ export default function CategoryFilter({
 }) {
   return (
     <fieldset class={clsx("category-filter", className)}>
-      <legend class="sr-only">Filter by organisation category</legend>
+      <legend class="sr-only">{t("filterLegend")}</legend>
       {categories.map((c) => (
         <label class="category-filter-item" key={c.id}>
           <input

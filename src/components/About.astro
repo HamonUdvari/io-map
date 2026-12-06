@@ -8,14 +8,18 @@
 // as a switch, and the map keeps its state below. On the page /about/ the
 // title is a link back to the map.
 import Button from "./Button";
+import { savedText } from "../lib/settings-saved.js";
+import { pageUrl } from "../lib/page-url.js";
 
 interface Props {
   /** in the dialog of the map page: the title closes the dialog */
   dialog?: boolean;
+  /** the language of the page */
+  lang?: string;
 }
 
-const { dialog = false } = Astro.props;
-const home = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
+const { dialog = false, lang = "en" } = Astro.props;
+const title = savedText(lang, "siteTitle");
 ---
 
 <div class="about">
@@ -25,15 +29,15 @@ const home = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
         type="button"
         command="close"
         commandfor="about"
-        aria-label="Mapping Multilateral Geneva: back to the map"
+        aria-label={savedText(lang, "aboutClose", { title })}
       >
-        Mapping Multilateral Geneva
+        {title}
       </Button>
     )}
-    {!dialog && <Button href={home}>Mapping Multilateral Geneva</Button>}
+    {!dialog && <Button href={pageUrl(lang)}>{title}</Button>}
   </header>
   <h1 class="sr-only" id="about-title">
-    About
+    {savedText(lang, "aboutTitle")}
   </h1>
   <div class="about-sections">
     <section

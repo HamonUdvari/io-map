@@ -10,12 +10,21 @@ import {
   orgStateIn,
   orgNameIn,
   relationsOf,
+  nameOf,
+  noteOf,
   RELATION_EVENTS,
 } from "./orgs.js";
 import { categoryLabel, categoryShort } from "./categories.js";
 import { SETTINGS } from "./settings.js";
 import { fillSentence, sentenceText } from "./sentences.js";
-import { haversineMeters, formatDistance } from "../../docs/lib/io-data.js";
+import {
+  t,
+  localeTag,
+  regionLabel,
+  formatDistance,
+  compareNames,
+} from "./i18n.js";
+import { haversineMeters } from "../../docs/lib/io-data.js";
 
 // literal "no" is the sheet's explicit none placeholder
 const hasContent = (s) => Boolean(s) && String(s).trim().toLowerCase() !== "no";
@@ -78,7 +87,8 @@ export function orgInfo(id, year) {
     described.filter((d) => d.year <= at).at(-1) ?? described[0];
   return {
     id,
-    name: row.nameEN, // the name carried in the described year
+    // the name carried in the described year, in the language of the page
+    name: nameOf(row),
     nameFR: hasContent(row.nameFR) ? row.nameFR : null,
     // the label of the category, as on the filter chip; a value without a
     // category shows as it is in the data
@@ -86,7 +96,7 @@ export function orgInfo(id, year) {
     key: categoryKey(row),
     // the short name of the category, a setting; null: the category has none
     prefix: categoryShort(categoryKey(row)),
-    region: hasContent(row.filterRegion) ? row.filterRegion : null,
+    region: hasContent(row.filterRegion) ? regionLabel(row.filterRegion) : null,
     address,
     addressYear: addressRow ? addressRow.year : null,
     building: buildingRow ? buildingRow.locationBuilding : null,
@@ -105,7 +115,7 @@ export function orgInfo(id, year) {
 // A sentence of the information box as plain text, from its template (the
 // templates are settings: src/lib/sentences.js)
 const sentence = (key, values) =>
-  sentenceText(fillSentence(SETTINGS.sentences[key], values));
+  sentenceText(fillSentence(SETTINGS.sentences[key], values, localeTag()));
 
 // The year in which an entry ended in other entries (issue #68): the first
 // link to an entry after it, from its last year on. null: no such link.
@@ -213,7 +223,7 @@ const eventTitle = (row, previous) => {
         : sentence("eventRepresentativeChangePlain");
     case "nameChange":
       return previous != null && previous.nameEN !== row.nameEN
-        ? sentence("eventNameChange", { name: row.nameEN })
+        ? sentence("eventNameChange", { name: nameOf(row) })
         : sentence("eventNameChangePlain");
     case "established":
       return sentence("eventEstablished");
@@ -249,7 +259,7 @@ const OPPOSITE_SENTENCE = {
 // other entry has in the year of the link.
 const relationEvent = (key, links) => {
   const names = links.map((d) => ({ id: d.id, name: orgNameIn(d.id, d.year) }));
-  const parts = fillSentence(SETTINGS.sentences[key], { names });
+  const parts = fillSentence(SETTINGS.sentences[key], { names }, localeTag());
   // the notes of the rows that have the links (the entry on the other side
   // of a link has no row for it, so no note)
   const notes = [...new Set(links.map((d) => d.note).filter(hasContent))];
@@ -293,7 +303,7 @@ export function eventGroups(history) {
     if (RELATION_EVENTS.includes(row.event)) return;
     const entry = {
       title: hasContent(row.event) ? eventTitle(row, earlier) : null,
-      note: hasContent(row.notesEN) ? row.notesEN : null,
+      note: hasContent(noteOf(row)) ? noteOf(row) : null,
     };
     // yearly rows with nothing to TELL drop out: most rows only attest that
     // the organisation was there that year
@@ -370,15 +380,15 @@ export function nearestTo(
     }))
     .sort(
       (a, b) =>
-        a.meters - b.meters || (a.point.nameEN < b.point.nameEN ? -1 : 1),
+        a.meters - b.meters || compareNames(nameOf(a.point), nameOf(b.point)),
     );
   const within = sorted.filter((n) => n.meters <= radius);
   const kept =
     within.length >= min ? within.slice(0, max) : sorted.slice(0, min);
   return kept.map(({ point, meters }) => ({
     id: point.uniqueName,
-    name: point.nameEN,
+    name: nameOf(point),
     category: categoryKey(point),
-    right: meters < 1 ? "same addr." : formatDistance(meters),
+    right: meters < 1 ? t("sameAddress") : formatDistance(meters),
   }));
 }

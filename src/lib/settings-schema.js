@@ -7,7 +7,8 @@
 // The saved value of a setting is in a data file: group = the object in the
 // file, key = the name of the field. The group says which file (`file`):
 // - "settings": src/data/map-settings.json, the numbers, switches and colours;
-// - "text": src/data/text.en.json, the words (labels and sentences).
+// - "text": the words (labels and sentences), one file for each language:
+//   src/data/text.en.json and src/data/text.fr.json (issue #76).
 // A field with `cssVar` is a value of the stylesheet: the pages write it as
 // that CSS custom property, with `unit` after the number
 // (src/lib/settings-css.js).
@@ -30,12 +31,16 @@ import { SENTENCES } from "./sentences.js";
  * @property {string} [cssVar] the CSS custom property that holds the value
  * @property {string} [unit] the unit of the value in CSS ("px", "%")
  * @property {boolean} [optional] a text that can be empty
- * @property {string[]} [placeholders] a sentence: the placeholders it can have
+ * @property {string[]} [placeholders] a text: the placeholders it can have.
+ *   A text can have braces only around these names.
+ * @property {string} [dataValue] a region: its name in the dataset
  */
 
 // The groups, in the order of the CMS and of the panel. `file`: the data file
 // that holds the values of the group. `open`: the panel shows the group open
-// at the start.
+// at the start. `panel: false`: the group is not in the panel (the many
+// interface texts would make it too long; the address of the page and the CMS
+// can still change them).
 export const SETTINGS_GROUPS = [
   {
     group: "markers",
@@ -59,10 +64,45 @@ export const SETTINGS_GROUPS = [
   { group: "basemap", label: "Basemap", file: "settings", open: false },
   { group: "categories", label: "Categories", file: "text", open: false },
   {
+    group: "navigation",
+    label: "Header and About page",
+    file: "text",
+    open: false,
+    panel: false,
+  },
+  {
+    group: "list",
+    label: "Filters and list",
+    file: "text",
+    open: false,
+    panel: false,
+  },
+  {
+    group: "map",
+    label: "Map and year slider",
+    file: "text",
+    open: false,
+    panel: false,
+  },
+  {
+    group: "infobox",
+    label: "Information box",
+    file: "text",
+    open: false,
+    panel: false,
+  },
+  {
     group: "sentences",
     label: "Sentences of the infobox",
     file: "text",
     open: false,
+  },
+  {
+    group: "regions",
+    label: "Regions",
+    file: "text",
+    open: false,
+    panel: false,
   },
 ];
 
@@ -89,6 +129,7 @@ const CATEGORY_FIELDS = [
     label: `${name}: label`,
     hint: "The name of this category on the filter chip and in the information box.",
     type: /** @type {const} */ ("text"),
+    placeholders: [],
   })),
   ...CATEGORIES.map(({ suffix, name }) => ({
     group: "categories",
@@ -96,6 +137,7 @@ const CATEGORY_FIELDS = [
     label: `${name}: short name`,
     hint: "The short name in brackets before the title of an organisation, as in [PR]. Empty: the title has no short name.",
     type: /** @type {const} */ ("text"),
+    placeholders: [],
     optional: true,
   })),
 ];
@@ -146,6 +188,173 @@ const SENTENCE_FIELDS = [
     placeholders: SENTENCES[key],
   };
 });
+
+// The texts of the interface: [group, key, where the text shows, the
+// placeholders it can have]. Use them with t() (src/lib/i18n.js).
+/** @type {SettingField[]} */
+const UI_FIELDS = [
+  ["navigation", "siteTitle", "Title of the site"],
+  [
+    "navigation",
+    "aboutOpen",
+    "Title button on the map: name for screen readers",
+    ["title"],
+  ],
+  [
+    "navigation",
+    "aboutClose",
+    "Title button in the About layer: name for screen readers",
+    ["title"],
+  ],
+  ["navigation", "aboutTitle", "About: heading for screen readers"],
+  [
+    "navigation",
+    "aboutPageTitle",
+    "About page: title of the browser tab",
+    ["title"],
+  ],
+  [
+    "list",
+    "filterLegend",
+    "Category chips: name of the group for screen readers",
+  ],
+  ["list", "textFilter", "Name filter: text in the empty field"],
+  ["list", "countOf", "Counts: text for screen readers", ["count", "total"]],
+  ["list", "listTitle", "List: title"],
+  ["list", "showing", "List: heading of the two tabs"],
+  ["list", "inView", "List: tab of the organisations in the map view"],
+  ["list", "pinned", "List: tab of the pinned organisations", ["count"]],
+  [
+    "list",
+    "notOnMap",
+    "Pinned row of an organisation that is not on the map",
+    ["year"],
+  ],
+  ["list", "clearFilters", "Empty list: button that clears the filters"],
+  ["list", "emptyViewTitle", "Empty list, tab “In view”: title"],
+  ["list", "emptyViewText", "Empty list, tab “In view”: text"],
+  ["list", "emptyPinsTitle", "Empty list, tab “Pinned”: title"],
+  ["list", "emptyPinsText", "Empty list, tab “Pinned”: text"],
+  [
+    "list",
+    "emptyPinsMatchTitle",
+    "Pinned organisations that the name filter hides: title",
+  ],
+  [
+    "list",
+    "emptyPinsMatchText",
+    "Pinned organisations that the name filter hides: text",
+  ],
+  ["list", "clearPins", "List: button that removes all pins"],
+  ["list", "pin", "Pin button: name for screen readers", ["name"]],
+  ["list", "panel", "Panel: name for screen readers"],
+  ["list", "close", "Panel: close button, name for screen readers"],
+  ["map", "zoomToResults", "Button that shows all results on the map"],
+  ["map", "zoomIn", "Zoom button +: name for screen readers"],
+  ["map", "zoomOut", "Zoom button −: name for screen readers"],
+  [
+    "map",
+    "more",
+    "Hover card of a marker: line for the rows that do not fit",
+    ["count"],
+  ],
+  ["map", "year", "Year slider: name for screen readers"],
+  [
+    "map",
+    "showMapIn",
+    "Year in the timeline of an organisation: name for screen readers",
+    ["year"],
+  ],
+  ["infobox", "factYear", "Fact: year"],
+  ["infobox", "factStatus", "Fact: status"],
+  ["infobox", "factCategory", "Fact: category"],
+  ["infobox", "factAddress", "Fact: address"],
+  [
+    "infobox",
+    "factLastAddress",
+    "Fact: address from an earlier year",
+    ["year"],
+  ],
+  ["infobox", "factBuilding", "Fact: building"],
+  ["infobox", "factSources", "Fact: years in the sources"],
+  ["infobox", "factRepresentative", "Fact: representative"],
+  [
+    "infobox",
+    "factLastRepresentative",
+    "Fact: representative from an earlier year",
+    ["year"],
+  ],
+  ["infobox", "anchorsTitle", "Chips “In this infobox”: heading"],
+  [
+    "infobox",
+    "anchorsLabel",
+    "Chips “In this infobox”: name for screen readers",
+  ],
+  ["infobox", "anchorTop", "Chip: start of the box"],
+  ["infobox", "anchorTimeline", "Chip: timeline"],
+  ["infobox", "anchorNearest", "Chip: nearest organisations"],
+  ["infobox", "anchorUrl", "Chip: link to the site of the organisation"],
+  ["infobox", "timelineTitle", "Section title: timeline"],
+  ["infobox", "nearestTitle", "Section title: nearest organisations"],
+  [
+    "infobox",
+    "sameAddress",
+    "Nearest organisations: distance of an organisation at the same address",
+  ],
+].map(([group, key, label, placeholders = []]) => ({
+  group,
+  key,
+  label,
+  hint:
+    placeholders.length > 0
+      ? `The text can have: ${placeholders.map((name) => `{${name}}`).join(", ")}.`
+      : "",
+  type: "text",
+  placeholders,
+}));
+
+// The regions of the dataset (the column filterRegion), each with the name
+// that the information box shows for it. A region of the data that is not
+// here shows as it is in the data.
+/** @type {SettingField[]} */
+const REGION_FIELDS = [
+  "Australia and New Zealand",
+  "Caribbean",
+  "Central America",
+  "Central Asia",
+  "Cross-Regional Members",
+  "Cross-Regional Organisation",
+  "Eastern Africa",
+  "Eastern Asia",
+  "Eastern Europe",
+  "Melanesia",
+  "Micronesia",
+  "Middle Africa",
+  "Northern Africa",
+  "Northern America",
+  "Northern Europe",
+  "Polynesia",
+  "South America",
+  "South-eastern Asia",
+  "Southern Africa",
+  "Southern Asia",
+  "Southern Europe",
+  "Western Africa",
+  "Western Asia",
+  "Western Europe",
+].map((dataValue) => ({
+  group: "regions",
+  // "South-eastern Asia" -> "regionSouthEasternAsia"
+  key: `region${dataValue
+    .split(/[^A-Za-z]+/)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join("")}`,
+  label: dataValue,
+  hint: "The name of this region in the information box.",
+  type: "text",
+  placeholders: [],
+  dataValue,
+}));
 
 /** @type {SettingField[]} */
 export const SETTINGS_SCHEMA = [
@@ -393,5 +602,7 @@ export const SETTINGS_SCHEMA = [
     step: 0.01,
   },
   ...CATEGORY_FIELDS,
+  ...UI_FIELDS,
   ...SENTENCE_FIELDS,
+  ...REGION_FIELDS,
 ];

@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { t } from "../lib/i18n.js";
 
 export type Count = {
   /** the organisations in the list */
@@ -30,9 +31,7 @@ function CountPair({ count, total }: Count) {
       <span class="count-total" aria-hidden="true">
         {total}
       </span>
-      <span class="sr-only">
-        {count} of {total}
-      </span>
+      <span class="sr-only">{t("countOf", { count, total })}</span>
     </span>
   );
 }

@@ -1,0 +1,30 @@
+---
+// The About page: the About text on its own page, for a direct link. The map
+// page shows the same text in a dialog (index.astro).
+// Once for each language (issue #76): /io-map/about/ and /io-map/fr/about/.
+import "../../styles/global.css";
+import About from "../../components/About.astro";
+import Head from "../../components/Head.astro";
+import { asLocale } from "../../lib/locale.js";
+import { savedText } from "../../lib/settings-saved.js";
+import { languagePaths } from "../../lib/page-url.js";
+
+export const getStaticPaths = languagePaths;
+
+const lang = asLocale(Astro.params.lang);
+const title = savedText(lang, "aboutPageTitle", {
+  title: savedText(lang, "siteTitle"),
+});
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <Head title={title} path="about/" />
+  </head>
+  <body>
+    <main>
+      <About lang={lang} />
+    </main>
+  </body>
+</html>
