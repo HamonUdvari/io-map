@@ -105,25 +105,54 @@ export function cmsConfig({ siteUrl }) {
     display_url: siteUrl,
     app_title: "Mapping Multilateral Geneva: content",
     // The CMS requires a folder for files. The site has no pictures to
-    // manage: the folder is the one for the dataset that the partners upload.
+    // manage: the folder is the one for the dataset that the partners replace
+    // (issue #77). A change of a file there starts the workflow
+    // .github/workflows/dataset.yml.
     media_folder: UPLOAD_FOLDER,
     public_folder: `/${UPLOAD_FOLDER}`,
-    singletons: Object.entries(ENTRIES).map(([file, entry]) => ({
-      ...entry,
-      format: "json",
-      // a list of values has no preview
-      editor: { preview: false },
-      fields: SETTINGS_GROUPS.filter((g) => g.file === file).map(
-        ({ group, label }) => ({
-          name: group,
-          label,
-          widget: "object",
-          collapsed: true,
-          fields: SETTINGS_SCHEMA.filter((f) => f.group === group).map(
-            cmsField,
-          ),
-        }),
-      ),
-    })),
+    singletons: [
+      ...settingsEntries(),
+      // What the workflow did with the last upload of the dataset. The
+      // workflow writes the file; the CMS only shows it.
+      {
+        name: "dataset-status",
+        label: "Dataset status",
+        icon: "fact_check",
+        file: "docs/data/dataset-status.json",
+        format: "json",
+        readonly: true,
+        editor: { preview: false },
+        fields: [
+          { name: "updated", label: "Date", widget: "string" },
+          { name: "result", label: "Result", widget: "string" },
+          { name: "summary", label: "Summary", widget: "text" },
+          {
+            name: "problems",
+            label: "Problems",
+            widget: "text",
+            required: false,
+          },
+        ],
+      },
+    ],
   };
+}
+
+// The entries for the settings: one for each data file.
+function settingsEntries() {
+  return Object.entries(ENTRIES).map(([file, entry]) => ({
+    ...entry,
+    format: "json",
+    // a list of values has no preview
+    editor: { preview: false },
+    fields: SETTINGS_GROUPS.filter((g) => g.file === file).map(
+      ({ group, label }) => ({
+        name: group,
+        label,
+        widget: "object",
+        collapsed: true,
+        fields: SETTINGS_SCHEMA.filter((f) => f.group === group).map(cmsField),
+      }),
+    ),
+  }));
 }
