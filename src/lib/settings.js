@@ -124,10 +124,15 @@ export function parseSetting(field, text) {
   );
 }
 
-// the values in the address of the page
+// The values in the address of the page. Only for the groups of the tuning
+// panel: the texts of the interface have short keys ("year", "close"), and a
+// page can use such a word for a parameter of its own (/print/?year=1927).
 if (typeof location !== "undefined") {
   const params = new URLSearchParams(location.search);
-  for (const field of SETTINGS_SCHEMA) {
+  const inPanel = new Set(
+    SETTINGS_GROUPS.filter((g) => g.panel !== false).map((g) => g.group),
+  );
+  for (const field of SETTINGS_SCHEMA.filter((f) => inPanel.has(f.group))) {
     const text = params.get(field.key);
     if (text == null) continue;
     const value = parseSetting(field, text);
