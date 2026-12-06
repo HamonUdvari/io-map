@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Cleans the raw CSV extracted from the partners' xlsx (via in2csv) for the site.
-// Usage: in2csv --sheet ALL RevisedDataset.xlsx | node scripts/clean-data.js > docs/data/io-map-v3.csv
+// Usage: in2csv --sheet ALL RevisedDataset.xlsx | node scripts/clean-data.js > docs/data/io-map-v3.source.csv
+// The result is the sheet as the partners sent it. Our corrections are a second step
+// (scripts/correct-data.js), which writes the file that the site runs on.
 // The report of everything it changed or could not resolve goes to stderr.
 import {text} from "node:stream/consumers";
 import {csvParse, csvFormat} from "d3-dsv";
@@ -23,10 +25,16 @@ const COLUMNS = new Map([
   ["country", "country"],
   ["representativeName", "representativeName"],
   ["event", "event"],
+  ["eventDetail", "eventDetail"],
   ["notesEN", "notesEN"],
   ["notesFR", "notesFR"],
   ["description", "description"]
 ]);
+
+// Columns that the sheet can lack. The output has them, empty: the corrections
+// (correct-data.js) fill `eventDetail`, and a plain diff of the two files stays
+// readable.
+const OPTIONAL = new Set(["eventDetail"]);
 
 // Free-text columns keep their inner line breaks; every other column is one line.
 const MULTILINE = new Set(["notesEN", "notesFR", "description"]);
@@ -41,6 +49,11 @@ const EVENTS = new Map([
   ["established", "established"],
   ["reopened", "reopened"],
   ["informationunavailable", "informationUnavailable"],
+  // a link to the entry before this one; `eventDetail` holds its uniqueName
+  ["succeeds", "succeeds"],
+  ["splitfrom", "splitFrom"],
+  ["mergedfrom", "mergedFrom"],
+  ["absorbed", "absorbed"],
   ["nochange", ""]
 ]);
 
@@ -82,7 +95,7 @@ const clean = (value, column) =>
 const raw = csvParse(await text(process.stdin));
 
 for (const column of COLUMNS.keys()) {
-  if (!raw.columns.includes(column)) {
+  if (!raw.columns.includes(column) && !OPTIONAL.has(column)) {
     process.stderr.write(`error: expected column ${JSON.stringify(column)} not found in input\n`);
     process.exit(1);
   }

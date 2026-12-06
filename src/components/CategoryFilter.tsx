@@ -1,13 +1,14 @@
 import clsx from "clsx";
+import { CATEGORY_ORDER, CATEGORY_LABELS } from "../lib/categories.js";
 
 export type Category = { id: string; label: string };
 
-// The three organisation categories (Figma "CategorySlider" labels).
-export const CATEGORIES: Category[] = [
-  { id: "pr", label: "Permanent Representation" },
-  { id: "ngo", label: "Non Governmental Organization" },
-  { id: "io", label: "International Organization" },
-];
+// The organisation categories (Figma "CategoryFilter"), in display order,
+// with their labels from src/lib/categories.js.
+export const CATEGORIES: Category[] = CATEGORY_ORDER.map((id) => ({
+  id,
+  label: CATEGORY_LABELS[id],
+}));
 
 // Marker-type filter: native checkboxes (kept accessible via sr-only) inside
 // pill labels — Space toggles, state is announced, no hand-written ARIA.

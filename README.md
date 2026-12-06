@@ -49,11 +49,19 @@ Demo notebooks, one feature each:
 The site uses the partners' formatted dataset (single-sheet xlsx, sheet `ALL`). The pipeline runs offline; its outputs are committed:
 
 ```sh
-make clean-data XLSX=path/to/dataset.xlsx   # xlsx -> docs/data/io-map-v3.csv (the cleaning report goes to stderr)
+make clean-data XLSX=path/to/dataset.xlsx   # xlsx -> docs/data/io-map-v3.source.csv (the cleaning report goes to stderr), then the corrections
+make correct-data                           # source + docs/data/corrections.csv -> docs/data/io-map-v3.csv (the file that the site runs on)
+make data-diff                              # what the corrections change, as a plain diff
 make geocode                                # addresses -> docs/data/geocode-v3.json (Nominatim, 1 req/s, cached)
 make geocode-audit                          # cross-check against the swisstopo address register -> geocode-audit.csv
 ```
 
+* `docs/data/io-map-v3.source.csv` is the sheet as the partners sent it. Do not edit it, and do not edit `docs/data/io-map-v3.csv`.
+* To correct the data, add a rule with a reason to `docs/data/corrections.csv` and run `make correct-data`. `docs/data/corrections-report.csv` then lists each changed row with its rule and its reason, for the partners.
+* A rule that matches no row stops the step: delete the rule when the partners have corrected the case in their sheet.
+* A link between two entries (a succession, a split, a merger) is an event on the entry that follows: `event` is `succeeds`, `splitFrom` or `mergedFrom`, and the column `eventDetail` holds the `uniqueName` of one entry before it. A merger of two is two rows. A fourth event, `absorbed`, is for an entry that takes in another one and goes on under its own identifier. Until the sheet has these rows, the rules with the action `addEvent` add them.
+* `docs/data/relations-check.csv` lists each link with the years of its two entries and the result of a test, for the partners.
+* The sentences of the information box (the titles of the timeline events and the status) are templates in `src/data/map-settings.json`, group `sentences`. A placeholder that a sentence does not have stops the build.
 * Unresolved addresses land in `geocode-misses.csv`.
 * To correct a wrong pin, add a line to `docs/data/geocode-overrides.csv` (`addressOSM,lat,lon,note`). The site applies it on top of the cache. Do not edit the cache by hand.
 * `node scripts/geocode-audit.js --apply` writes the register position into the cache where Nominatim found only the street.
@@ -75,7 +83,7 @@ Open data questions and assumptions to verify are tracked in [THINGS-TO-CHECK.md
 ### v1 proof of concept (archive)
 
 * `docs/index.html` – landing page linking all experiments
-* `docs/io-map.html` – main notebook: historical map overlays + organizations by year
+* `docs/io-map.html` – main notebook: historical map overlays + organisations by year
 * `docs/zoomable-geneva-map-tiles.html` – d3-tile + d3-zoom basics
 * `docs/static-geneva-raster-tiles.html` – static Mercator raster tiles
 * `docs/static-geneva-raster-tiles-image-overlay.html` – georeferenced 1943 map overlay

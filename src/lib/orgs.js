@@ -12,6 +12,8 @@ import geocodeCache from "../../docs/data/geocode-v3.json";
 import overridesText from "../../docs/data/geocode-overrides.csv?raw";
 import { csvParse } from "d3";
 import { joinGeocode } from "../../docs/lib/io-data.js";
+import { CATEGORY_KEYS, CATEGORY_ORDER } from "./categories.js";
+import { pinnedOrgs } from "./state.js";
 
 // Presence rule knobs.
 export const PRESENCE = {
@@ -61,6 +63,93 @@ function stateIn(states, year) {
   return state == null || state.event === "closed" ? null : state;
 }
 
+// The state of one organisation (by uniqueName) in `year`; null = not present.
+export function orgStateIn(id, year) {
+  const states = statesByOrg.get(id);
+  return states == null ? null : stateIn(states, year);
+}
+
+// Links between entries (issue #68). A relation event is on a row of the entry
+// that follows, and `eventDetail` holds the uniqueName of ONE entry before it:
+// 1993, Czech Republic, splitFrom, Czechoslovakia. A merger of two is two rows.
+// `absorbed`: the entry takes in an entry and goes on under its own
+// identifier (1990, Germany, absorbed, German Democratic Republic).
+export const RELATION_EVENTS = [
+  "succeeds",
+  "splitFrom",
+  "mergedFrom",
+  "absorbed",
+];
+
+// uniqueName -> the links to the entries before it / after it. A link without
+// an entry is left out: the check list of the data step shows it
+// (docs/data/relations-check.csv).
+const linksBefore = new Map();
+const linksAfter = new Map();
+const addLink = (map, id, link) => {
+  if (!map.has(id)) map.set(id, []);
+  map.get(id).push(link);
+};
+for (const d of rows) {
+  if (!RELATION_EVENTS.includes(d.event)) continue;
+  const other = (d.eventDetail ?? "").trim();
+  if (other === d.uniqueName || !statesByOrg.has(other)) continue;
+  // the note of the row belongs to the event: an exact date, for example
+  addLink(linksBefore, d.uniqueName, {
+    year: d.year,
+    event: d.event,
+    id: other,
+    note: d.notesEN,
+  });
+  addLink(linksAfter, other, {
+    year: d.year,
+    event: d.event,
+    id: d.uniqueName,
+  });
+}
+
+/**
+ * The links of one entry. `before`: the entries that it follows (the events on
+ * its own rows). `after`: the entries that follow it.
+ * @param {string} id uniqueName
+ * @returns {{before: {year: number, event: string, id: string}[], after: {year: number, event: string, id: string}[]}}
+ */
+export function relationsOf(id) {
+  return { before: linksBefore.get(id) ?? [], after: linksAfter.get(id) ?? [] };
+}
+
+// The name that an entry has in `year`: the name of its last row up to that
+// year, or of its first row before it starts.
+export function orgNameIn(id, year) {
+  const states = statesByOrg.get(id);
+  if (states == null) return id;
+  let best = null;
+  let first = null;
+  for (const [y, state] of states) {
+    if (first == null || y < first.year) first = state;
+    if (y <= year && (best == null || y > best.year)) best = state;
+  }
+  return (best ?? first).nameEN;
+}
+
+// The year in which to show an entry that a link opens: `year` when the entry
+// is present then, else the nearest year in which it is present (its last
+// year for an entry that ended, its first year for one that comes later).
+// `min` and `max` are the range of the year slider. null: never present.
+export function nearestPresentYear(id, year, min = -Infinity, max = Infinity) {
+  const states = statesByOrg.get(id);
+  if (states == null) return null;
+  // present in the viewed year: also in a year without a row of its own,
+  // when the presence rule bridges a hole in the sources
+  if (year >= min && year <= max && stateIn(states, year) != null) return year;
+  let best = null;
+  for (const y of states.keys()) {
+    if (y < min || y > max || stateIn(states, y) == null) continue;
+    if (best == null || Math.abs(y - year) < Math.abs(best - year)) best = y;
+  }
+  return best;
+}
+
 const presentByYear = new Map();
 
 // One row (the state of the year) for each organisation present in `year`.
@@ -87,13 +176,10 @@ export function pointsIn(year) {
   return presentIn(year).filter((d) => d.lat != null && d.long != null);
 }
 
-// filterCategory -> the filter-chip / marker key; null = categoryless
-const CATEGORY_KEYS = {
-  "Permanent Representation": "pr",
-  "International Organisation": "io",
-  "Non-governmental Organisation": "ngo",
-};
+// the keys, the order and the labels of the categories are in categories.js
+export { CATEGORY_ORDER };
 
+// filterCategory -> the filter-chip / marker key; null = categoryless
 export function categoryKey(d) {
   return CATEGORY_KEYS[d.filterCategory] ?? null;
 }
@@ -118,9 +204,16 @@ export function nameMatches(d, query) {
 }
 
 // The points the map shows: geocoded orgs of the year, narrowed by the
-// category chips and the name filter (shared by markers and zoom-to-fit).
-export function filteredPoints(year, cats, query) {
-  return pointsIn(year)
-    .filter((d) => cats.length === 0 || cats.includes(categoryKey(d)))
-    .filter((d) => nameMatches(d, query));
+// category chips and the name filter (shared by markers, zoom-to-fit and the
+// list). Pinned organisations show in addition: the filters do not hide them.
+// `pins` defaults to the global pin list — read here, inside the caller's
+// effect or render, so callers follow pin changes on their own; pass [] to
+// ignore the pins.
+export function filteredPoints(year, cats, query, pins = pinnedOrgs.value) {
+  return pointsIn(year).filter(
+    (d) =>
+      pins.includes(d.uniqueName) ||
+      ((cats.length === 0 || cats.includes(categoryKey(d))) &&
+        nameMatches(d, query)),
+  );
 }

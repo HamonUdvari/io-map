@@ -37,6 +37,20 @@ export const selectedOrg = signal(null);
 /** @type {import("@preact/signals").Signal<string | null>} */
 export const hoveredOrg = signal(null);
 
+// Pinned organisations (uniqueName), no limit: the partners' "select several
+// individual entries to compare them". A pinned organisation always shows on
+// the map, in addition to the filtered ones: the category chips and the name
+// filter do not hide it (orgs.js filteredPoints). It is its own dot with a
+// dark ring and never goes into a cluster (markers.js).
+/** @type {import("@preact/signals").Signal<string[]>} */
+export const pinnedOrgs = signal([]);
+
+export const togglePin = (id) =>
+  (pinnedOrgs.value = pinnedOrgs.value.includes(id)
+    ? pinnedOrgs.value.filter((p) => p !== id)
+    : [...pinnedOrgs.value, id]);
+export const clearPins = () => (pinnedOrgs.value = []);
+
 // Map camera commands. UI-less for now: future buttons (and anything else)
 // call zoomIn()/zoomOut()/zoomToFit()/centerOn(); MapCanvas executes against
 // the map and consumes the command. "fit" frames every marker the map
