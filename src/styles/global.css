@@ -187,6 +187,25 @@
     @apply [text-box:trim-both_cap_alphabetic];
   }
 
+  /* Figma "Button", outline=true: a pill with the line and the height of the
+     tabs and of the name filter (32px), for an action in a list — compose
+     with .button. The label is in the centre. The states of the pointer are
+     those of the round buttons of the drawer header: a light tint under the
+     pointer, dark and a little smaller while it is pressed. */
+  .button-outline {
+    @apply inline-flex min-h-8 items-center justify-center px-4 py-0 text-center;
+    @apply border-(length:--infobox-line-width) border-io-neutral-950 bg-io-neutral-50 text-io-neutral-950;
+    @apply transition-[background-color,color,scale] duration-100 motion-reduce:transition-none;
+
+    @variant hover {
+      @apply bg-[color-mix(in_oklab,var(--color-io-neutral-950)_10%,var(--color-io-neutral-50))];
+    }
+
+    @variant active {
+      @apply scale-[0.98] bg-io-neutral-950 text-io-neutral-50;
+    }
+  }
+
   /* Figma "Desktop Zoom Buttons": the camera controls, grouped */
   .zoom-buttons {
     @apply pointer-events-auto flex items-center gap-1.5;
