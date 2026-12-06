@@ -21,6 +21,11 @@ export const PRINT_PARAMS = {
   frames: {
     wide: { center: [6.14, 46.212], sideKm: 11.9 }, // all organisations of 1927, 1975, 2025 but one
     city: { center: [6.14, 46.212], sideKm: 8 }, // 99 % of them, more detail
+    // The dots in the middle of the image: the centre of the box that holds
+    // the organisations of 1927, 1975 and 2025 (9.6 km by 8.6 km). They are
+    // inside with a small margin, but for one of 2025 that is far away (it is
+    // outside the wide frame, too).
+    centred: { center: [6.1416, 46.2154], sideKm: 10 },
   },
   dotRadius: 14,
   dotStroke: 2.5,
