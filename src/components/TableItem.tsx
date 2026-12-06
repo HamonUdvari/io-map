@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import clsx from "clsx";
+import PinButton from "./PinButton";
 
 export type TableRow = {
   /** stable identifier (uniqueName); rows without one are identified by name */
@@ -17,8 +18,10 @@ export type TableRow = {
 // One striped table row (Figma "table-item"): category dot, wrapping name,
 // optional right-aligned info. With onClick the row turns interactive
 // (keyboard-operable button semantics). With onTogglePin the row gets a pin
-// toggle; the row's own button role then moves to an inner element, because
-// a button cannot contain another button.
+// button at its end; the row's own button role then moves to an inner
+// element, because a button cannot contain another button. On a device with
+// a pointer the pin shows on the row under the pointer, on keyboard focus,
+// and on a pinned row (CSS).
 export default function TableItem({
   name,
   category,
@@ -63,16 +66,12 @@ export default function TableItem({
         <div class="table-item-main" {...button}>
           {cells}
         </div>
-        {/* TODO(design): interim pin toggle */}
-        <button
-          type="button"
+        <PinButton
           class="table-item-pin"
-          aria-pressed={pinned}
-          aria-label={`${pinned ? "Unpin" : "Pin"} ${name}`}
-          onClick={onTogglePin}
-        >
-          {pinned ? "Pinned" : "Pin"}
-        </button>
+          pinned={pinned}
+          name={name}
+          onToggle={onTogglePin}
+        />
       </li>
     );
   }

@@ -81,6 +81,7 @@ export default function Drawer({
   onClose,
   header,
   titleId,
+  headerEnd,
   children,
   class: className,
 }: {
@@ -98,6 +99,9 @@ export default function Drawer({
       Without it, the whole header slot is the name: give it when the slot
       holds more than a title */
   titleId?: string;
+  /** a control at the end of the header row, before the close cross (the
+      pin button of an open organisation) */
+  headerEnd?: ComponentChildren;
   children?: ComponentChildren;
   class?: string;
 }) {
@@ -375,6 +379,7 @@ export default function Drawer({
           <div class="drawer-header-title" id={slotId}>
             {header}
           </div>
+          {headerEnd}
           {onClose != null && (
             <button
               type="button"

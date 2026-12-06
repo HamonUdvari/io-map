@@ -477,12 +477,6 @@
     .drawer-header-row {
       @apply my-auto flex items-center gap-2 px-(--drawer-inset);
 
-      /* with the close cross: the cross is a 48px wide box that sits flush
-         with the edge */
-      &:has(.drawer-close) {
-        @apply pr-0;
-      }
-
       /* the counts of the list: their rows go from edge to edge and bring
          their own side space */
       &:has(.category-counts) {
@@ -500,19 +494,6 @@
        the grabber on the sheet and at the top of the desktop panel */
     .drawer-header .category-counts {
       @apply pt-2;
-    }
-
-    /* the close cross (Figma "Drawer/Close"): at the end of the title row,
-       on all layouts. As tall as a one-line title (40px) and pinned to the
-       TOP of a wrapped title, so its icon centers on the first line */
-    .drawer-close {
-      @apply grid h-10 w-12 shrink-0 cursor-pointer place-items-center self-start;
-
-      /* the cross is flush with the edge of the drawer, which clips: draw
-         the focus ring inside the box */
-      &:focus-visible {
-        @apply -outline-offset-4;
-      }
     }
 
     .drawer-content {
@@ -929,12 +910,24 @@
       }
     }
 
-    /* TODO(design): interim pin toggle */
+    /* The pin button of a row. It is as high as the row and 32px wide, and
+       its icon ends at the right edge of the row content. On a device with a
+       pointer it shows on the row under the pointer, on keyboard focus, and
+       on a pinned row: 400 rows do not each carry an icon. A device with no
+       hover gets no hidden control: a row that is not pinned has no pin
+       there, and the pin button of the information box does the work. */
     .table-item-pin {
-      @apply shrink-0 cursor-pointer rounded-io-pill border border-io-neutral-950 px-2 text-io-sm;
+      @apply -my-1.5 -me-2 w-8 self-stretch opacity-0;
+      @apply transition-opacity duration-150 motion-reduce:transition-none;
 
       &[aria-pressed="true"] {
-        @apply bg-io-neutral-950 text-io-neutral-50;
+        @apply opacity-100;
+      }
+
+      @media (hover: none) {
+        &[aria-pressed="false"] {
+          @apply hidden;
+        }
       }
     }
 
@@ -951,20 +944,56 @@
     @apply bg-io-neutral-50;
   }
 
-    /* A pinned organisation (Figma "Marker", state pinned): a dark ring.
-       It always shows, also when a filter would hide it, and it is never in
-       a cluster. Declared BEFORE the echo and the selection: a pinned marker
-       that is selected gets the scale of the selection too. */
-    &.marker-pinned {
-      @apply stroke-io-neutral-950 stroke-(length:--marker-pinned-ring-width);
+  /* The pin button (Figma "PinButton"): a round pin. An outline when the
+     organisation is not pinned; filled when it is. */
+  .pin-button {
+    @apply grid shrink-0 cursor-pointer place-items-center text-io-neutral-950;
+
+    &[aria-pressed="true"] .pin-button-head {
+      @apply fill-current;
     }
 
-  /* TODO(design): interim bar above the list while organisations are pinned */
-  .pin-bar {
-    @apply flex items-center justify-between gap-2 px-2 py-1.5 text-io-sm font-bold;
+  /* The two controls at the end of the header of an open organisation: the
+     pin and the close cross (Figma "PinButton" kind=circle, "Drawer/Close"
+     shape=circle). Each is an icon in a circle of 32px, with the line of the
+     chips. They stay on the first line of a title that wraps. A finger gets
+     a larger target (40px) than the circle. */
+  .drawer-pin,
+  .drawer-close {
+    @apply relative my-1 grid size-8 shrink-0 cursor-pointer place-items-center self-start rounded-full;
+    @apply border-(length:--infobox-line-width) border-io-neutral-950 text-io-neutral-950;
+    @apply after:absolute after:-inset-1 after:content-[''];
+    @apply transition-[background-color,color,scale] duration-100 motion-reduce:transition-none;
 
-    button {
-      @apply cursor-pointer rounded-io-pill border border-io-neutral-950 px-2 font-normal;
+    /* The states of the pointer (Figma property interaction). Each one has
+       its own look: a light tint under the pointer, and while it is pressed
+       a dark circle with a light icon, a little smaller. A device with no
+       hover gets no tint that stays after a tap. */
+    @variant hover {
+      @apply bg-io-neutral-950/10;
+    }
+
+    @variant active {
+      @apply scale-95 bg-io-neutral-950 text-io-neutral-50;
+    }
+  }
+
+  /* Pinned: the circle is dark, as the selected tab of the list.
+     It has this one look with the pointer on it too: a lighter step there
+     read as a third state of the pin. Declared after the states of the
+     pointer, so that it wins over the tint. */
+  .drawer-pin {
+    &[aria-pressed="true"] {
+      @apply bg-io-neutral-950 text-io-neutral-50;
+    }
+
+    /* While it is pressed, the pin has the look of the pinned pin: the head
+       is filled too. A dark circle with an empty head is a look that
+       belongs to no state. */
+    @variant active {
+      .pin-button-head {
+        @apply fill-current;
+      }
     }
   }
 }
