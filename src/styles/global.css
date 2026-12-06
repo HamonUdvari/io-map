@@ -953,7 +953,10 @@
 
   .table-item {
     @apply list-row items-center px-2;
-    @apply text-io-neutral-950 odd:bg-io-neutral-100 even:bg-io-neutral-50;
+    /* the first row is light, the second is grey: a list comes after a grey
+       ground (its heading and its controls), so a light first row gives a
+       clear edge between the two */
+    @apply text-io-neutral-950 odd:bg-io-neutral-50 even:bg-io-neutral-100;
 
     /* in the drawer (the list) and in the infobox (the nearest list) a row
        keeps its stripe from edge to edge; its content starts under the title
