@@ -1257,6 +1257,12 @@
         @apply underline [text-underline-position:from-font];
       }
 
+      /* A line break that an editor makes in the CMS (Shift+Enter) is a
+         plain line end in the Markdown file. Show it as a line break. */
+      p {
+        @apply whitespace-pre-line;
+      }
+
       /* A list: the sign of an item has its own column, so the lines of a
          long item start at one edge. A dash for a plain list, a letter for
          the list with an order. The second value of the dash gives it an
