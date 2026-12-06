@@ -1,6 +1,11 @@
 import { useRef } from "preact/hooks";
 import clsx from "clsx";
 
+// The years that the slider covers by default. Code that sets the year from
+// another place (a year of the infobox timeline) stays inside this range.
+export const YEAR_FIRST = 1920;
+export const YEAR_LAST = 2026;
+
 // Year slider (Figma "year-range"), following the WAI-ARIA slider pattern that
 // shadcn/Base UI implement: the thumb is the focusable role=slider element;
 // arrows step by 1, PageUp/Down by 10, Home/End jump to the bounds; the track
@@ -13,8 +18,8 @@ import clsx from "clsx";
 export default function Timeline({
   value,
   onChange,
-  min = 1920,
-  max = 2026,
+  min = YEAR_FIRST,
+  max = YEAR_LAST,
   label = "Year",
   class: className,
 }: {

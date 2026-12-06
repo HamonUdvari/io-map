@@ -25,17 +25,31 @@ export const mapBbox = signal(null);
 /** @type {import("@preact/signals").Signal<string>} */
 export const query = signal("");
 
-// Selected organisation (nameEN, the dataset's stable identifier) — set by
+// Selected organisation (uniqueName, the dataset's stable identifier) — set by
 // clicking a marker dot, cleared by clicking the map background. Non-null
 // switches the drawer from the table to the infobox.
 /** @type {import("@preact/signals").Signal<string | null>} */
 export const selectedOrg = signal(null);
 
-// Organisation under the pointer in a table view (nameEN) — its marker (or
+// Organisation under the pointer in a table view (uniqueName) — its marker (or
 // the cluster containing it) echoes the hover on the map. Cleared when the
 // pointer leaves the list.
 /** @type {import("@preact/signals").Signal<string | null>} */
 export const hoveredOrg = signal(null);
+
+// Pinned organisations (uniqueName), no limit: the partners' "select several
+// individual entries to compare them". A pinned organisation always shows on
+// the map, in addition to the filtered ones: the category chips and the name
+// filter do not hide it (orgs.js filteredPoints). It is its own dot with a
+// dark ring and never goes into a cluster (markers.js).
+/** @type {import("@preact/signals").Signal<string[]>} */
+export const pinnedOrgs = signal([]);
+
+export const togglePin = (id) =>
+  (pinnedOrgs.value = pinnedOrgs.value.includes(id)
+    ? pinnedOrgs.value.filter((p) => p !== id)
+    : [...pinnedOrgs.value, id]);
+export const clearPins = () => (pinnedOrgs.value = []);
 
 // Map camera commands. UI-less for now: future buttons (and anything else)
 // call zoomIn()/zoomOut()/zoomToFit()/centerOn(); MapCanvas executes against
