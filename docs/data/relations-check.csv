@@ -1,1 +1,36 @@
 year,uniqueName,event,eventDetail,yearsOfTheEntry,yearsOfTheEntryBefore,check
+1994,Bosnia-Herzegovina,splitFrom,Yugoslavia,1994-2026,"1925, 1927-1940, 1945, 1950-2000",ok
+1979,Cambodia,succeeds,Khmer Republic,"1979-1992, 2002-2026",1973-1975,ok
+1993,Croatia,splitFrom,Yugoslavia,1993-2026,"1925, 1927-1940, 1945, 1950-2000",ok
+1993,Czech Republic,splitFrom,Czechoslovakia,1993-2026,"1921-1922, 1930-1945, 1955-1991",ok
+1971,Egypt,succeeds,United Arab Republic,"1937-1939, 1956-1957, 1971-2026",1958-1971,ok
+1994,North Macedonia,splitFrom,Yugoslavia,1994-2026,"1925, 1927-1940, 1945, 1950-2000",ok
+1990,Germany,absorbed,German Democratic Republic,1954-2026,1973-1989,ok
+1937,Ireland,succeeds,Irish Free State,"1937-1940, 1965-2026",1923-1936,ok
+2007,Montenegro,splitFrom,Serbia and Montenegro,2007-2026,2003-2005,ok
+1992,Russia,succeeds,Soviet Union,1992-2026,1955-1990,ok
+1994,Slovakia,splitFrom,Czechoslovakia,1994-2026,"1921-1922, 1930-1945, 1955-1991",ok
+1992,Slovenia,splitFrom,Yugoslavia,1992-2026,"1925, 1927-1940, 1945, 1950-2000",ok
+1958,United Arab Republic,mergedFrom,Egypt,1958-1971,"1937-1939, 1956-1957, 1971-2026",ok
+1958,United Arab Republic,mergedFrom,Syria (Arab Republic),1958-1971,"1956-1958, 1968-2026",ok
+1991,Yemen,mergedFrom,North Yemen,1991-2026,1958-1990,ok
+1991,Yemen,mergedFrom,South Yemen,1991-2026,1980-1990,ok
+2003,Serbia and Montenegro,succeeds,Yugoslavia,2003-2005,"1925, 1927-1940, 1945, 1950-2000",ok
+2006,Serbia,succeeds,Serbia and Montenegro,2006-2026,2003-2005,ok
+1972,DRC,succeeds,Congo (Democratic Republic of),1972-2026,1967-1969,ok
+1946,United Nations Office at Geneva (UNOG),succeeds,League of Nations,1946-2025,1920-1946,ok
+1997,Office of the High Commissioner for Human Rights (OHCHR),absorbed,Centre for Human Rights,1994-2025,"1982-1991, 1994, 1996",ok
+1946,International Narcotics Control Board (INCB),absorbed,Permanent Central Opium Board,"1931-1941, 1946-1970, 1974-1978",1928-1941,ok
+1956,International Telegraph and Telephone Consultative Committee (CCITT),mergedFrom,International Telegraph Consultative Committee (CCIT),"1956-1960, 1962-1993",1948-1955,ok
+1956,International Telegraph and Telephone Consultative Committee (CCITT),mergedFrom,International Telephone Consultative Committee (CCIF),"1956-1960, 1962-1993",1948-1955,ok
+2013,"Secretariat for the Basel, Rotterdam and Stockholm Convention",mergedFrom,Secretariat for the Basel Convention,2013-2025,1990-2012,ok
+2013,"Secretariat for the Basel, Rotterdam and Stockholm Convention",mergedFrom,Secretariat for the Rotterdam Convention,2013-2025,2004-2012,ok
+2013,"Secretariat for the Basel, Rotterdam and Stockholm Convention",mergedFrom,Secretariat for the Stockholm Convention,2013-2025,2004-2012,ok
+1961,Eighteen Nation Committee on Disarmament (ENDC),succeeds,Ten Nation Committee on Disarmament (TNCD),1961-1968,1960-1961,ok
+1969,Conference on Disarmament,succeeds,Eighteen Nation Committee on Disarmament (ENDC),1969-2025,1961-1968,ok
+2005,Aga Khan Foundation,absorbed,Bellerive Foundation,"1982-2006, 2008-2026",1977-2005,ok
+1950,World brotherhood,succeeds,International Council of Christians and Jews,1950-1980,1948-1950,ok
+2005,Earth Focus Foundation,succeeds,International Corporate Funding for the Alpine Environment (Alp Action),2005-2026,1995-2005,ok
+1950,International Union for Child Welfare,succeeds,Save the Children International Union,1950-1987,1920-1946,ok
+2008,IHEID,mergedFrom,HEI,2008-2026,"1927-1929, 1931-2007",ok
+2008,IHEID,mergedFrom,IUED,2008-2026,1961-2007,ok
