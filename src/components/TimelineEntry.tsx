@@ -1,8 +1,14 @@
 import clsx from "clsx";
 
+/** one piece of a title: plain text, or another entry (its name is a link) */
+export type TitlePart = string | { id: string; name: string };
+
 export type TimelineEvent = {
   /** humanized headline; null = untitled (a plain yearly mention) */
   title?: string | null;
+  /** the title in pieces, when it names other entries: "Split into", then
+      the entries (org-info.js eventGroups). Without it, `title` shows. */
+  parts?: TitlePart[] | null;
   note?: string | null;
 };
 
@@ -16,6 +22,9 @@ export default function TimelineEntry({
   events,
   id,
   onSelect,
+  onSelectOrg,
+  orgHref = "#infobox-top",
+  onHoverOrg,
   class: className,
 }: {
   year: number;
@@ -24,6 +33,15 @@ export default function TimelineEntry({
   id?: string;
   /** with it, the year is a button: a click shows the map in this year */
   onSelect?: () => void;
+  /** with it, the name of another entry in a title is a link: a click
+      opens that entry (identifier = uniqueName) */
+  onSelectOrg?: (id: string) => void;
+  /** the address of such a link: the place where the opened entry shows.
+      The default is the start of the infobox. */
+  orgHref?: string;
+  /** the pointer or the focus is on the name of another entry (null: it
+      left): the host shows the marker of that entry, as for a table row */
+  onHoverOrg?: (id: string | null) => void;
   class?: string;
 }) {
   return (
@@ -44,8 +62,37 @@ export default function TimelineEntry({
       <div class="timeline-entry-events">
         {events.map((event, i) => (
           <div class="timeline-entry-event" key={i}>
-            {event.title != null && (
+            {event.title != null && event.parts == null && (
               <h5 class="timeline-entry-title">{event.title}</h5>
+            )}
+            {event.parts != null && (
+              <h5 class="timeline-entry-title">
+                {event.parts.map((part, j) => {
+                  if (typeof part === "string") return part;
+                  // without an action, the name is plain text
+                  if (onSelectOrg == null) return part.name;
+                  // A link, not a button: a link is text, so a long name
+                  // wraps with the sentence (a button is one box). The host
+                  // opens the entry; the address of the link is the place
+                  // where it shows.
+                  return (
+                    <a
+                      href={orgHref}
+                      key={j}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        onSelectOrg(part.id);
+                      }}
+                      onPointerEnter={() => onHoverOrg?.(part.id)}
+                      onPointerLeave={() => onHoverOrg?.(null)}
+                      onFocus={() => onHoverOrg?.(part.id)}
+                      onBlur={() => onHoverOrg?.(null)}
+                    >
+                      {part.name}
+                    </a>
+                  );
+                })}
+              </h5>
             )}
             {event.note != null && <p>{event.note}</p>}
           </div>
