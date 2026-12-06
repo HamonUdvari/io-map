@@ -27,7 +27,8 @@ Pushes to `main` deploy `dist/` to GitHub Pages via `.github/workflows/deploy.ym
 The team changes the parameters and the words of the site in [Sveltia CMS](https://sveltiacms.app/), without a change of the code (issue #53).
 
 * Address: <https://hamonudvari.github.io/io-map/admin/>. On the dev server: <http://localhost:4321/io-map/admin/index.html> (with `index.html`).
-* The CMS has two entries. An editor cannot add or delete an entry.
+* The CMS has three entries. An editor cannot add or delete an entry, and cannot add a page.
+  * **About** (`src/content/about/en.md` and `fr.md`): the About text, one free text for each language. The editor has bold, italic, links, headings of three levels, two kinds of lists and line breaks (Shift+Enter).
   * **Map parameters** (`src/data/map-settings.json`): clusters and dots, marker style, category colours, nearest organisations, basemap.
   * **Texts** (`src/data/text.en.json` and `src/data/text.fr.json`): the label and the short name of each category, the texts of the interface, the sentences of the information box and the names of the regions. The CMS shows English and French side by side.
 * **A save is a publication.** The CMS commits to `main`, and each commit to `main` starts the deploy. The change is online after about 5 minutes.
@@ -55,6 +56,12 @@ Two languages (issue #76):
 * The French page shows `nameFR` and `notesFR` of the dataset where a row has them, and the English value where it does not (`nameOf`, `noteOf` in `src/lib/orgs.js`). The column `description` has no French version.
 * The language link keeps the year, the filters, the selection and the pins (`src/lib/state.js`).
 * In the Storybook, the toolbar has a language switch.
+
+The About text (issue #80):
+
+* The text is Markdown with no front matter. Each heading of the first level (`##`) starts a numbered section; `###` and `####` are the levels below it.
+* `src/lib/rehype-about-sections.js` gives the Markdown the section markup that the stylesheet needs (the rules `.about*`). It stops the build on an element that the page cannot show, for example a picture or a table.
+* The French text is a first draft. The partners correct it in the CMS.
 
 How it is made:
 
