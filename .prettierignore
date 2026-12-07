@@ -2,3 +2,8 @@
 docs/
 dist/
 working/
+# the Worker of the sign-in service: files of its template stay as they are,
+# and pnpm makes the lock file
+sign-in-service/wrangler.jsonc
+sign-in-service/src/index.js
+sign-in-service/pnpm-lock.yaml

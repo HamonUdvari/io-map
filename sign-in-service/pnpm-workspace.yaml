@@ -1,0 +1,5 @@
+# The install scripts of these two packages do not run. Their binaries come
+# as separate packages, so the command line works without the scripts.
+allowBuilds:
+  esbuild: false
+  workerd: false
