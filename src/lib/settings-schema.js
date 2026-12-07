@@ -122,9 +122,8 @@ export const SETTINGS_GROUPS = [
 // The four categories, with the name that the CMS and the panel show for them.
 // These names are fixed: the labels on the site are settings themselves (group
 // "categories"). `suffix` makes the keys: colorPr, labelPr, shortPr.
-// The first colours are from the d3 scheme "Accent". Its magenta is for the
-// Graduate Institute: it shows as a dot on white and keeps dark text readable
-// on a tinted information box.
+// The first three colours are from the d3 scheme "Accent". The colour of the
+// Graduate Institute is a choice of the team (7 Dec 2026): a light red.
 const CATEGORIES = [
   { category: "pr", suffix: "Pr", name: "Permanent Representations" },
   { category: "ngo", suffix: "Ngo", name: "Non-governmental Organisations" },
