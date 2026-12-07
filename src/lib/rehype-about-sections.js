@@ -64,11 +64,15 @@ export default function rehypeAboutSections() {
     // An address (id) for each heading. All start with "about-": the text is
     // also in the map page, where a heading "About" or "Map" must not take
     // the address of another element. Astro keeps an address that is there.
-    const ids = new Set();
-    const idOf = (node) => {
+    // A section takes two addresses: its own and that of its heading
+    // ("-title"). "about-title" is the address of the title of the page
+    // (src/components/About.astro).
+    const ids = new Set(["about-title"]);
+    const idOf = (node, withTitle = false) => {
       let id = `about-${slug(textOf(node)) || "section"}`;
-      while (ids.has(id) || ids.has(`${id}-title`)) id += "-2";
+      while (ids.has(id) || (withTitle && ids.has(`${id}-title`))) id += "-2";
       ids.add(id);
+      if (withTitle) ids.add(`${id}-title`);
       return id;
     };
 
@@ -144,7 +148,7 @@ export default function rehypeAboutSections() {
       if (isSpace(node) || node.type === "comment") continue;
       block(node);
       if (node.tagName === "h2") {
-        const id = idOf(node);
+        const id = idOf(node, true);
         node.properties = {
           ...node.properties,
           className: ["about-heading"],
