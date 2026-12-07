@@ -80,9 +80,11 @@ function cmsField(field) {
 
 /**
  * The configuration of the CMS.
- * @param {{siteUrl: string}} options siteUrl: the address of the site
+ * @param {{siteUrl: string, dataset: {rows: number, organisations: number}}} options
+ *   siteUrl: the address of the site. dataset: the figures of the data that
+ *   the site has now; the check of a new dataset compares with them.
  */
-export function cmsConfig({ siteUrl }) {
+export function cmsConfig({ siteUrl, dataset }) {
   return {
     backend: {
       name: "github",
@@ -105,32 +107,31 @@ export function cmsConfig({ siteUrl }) {
     display_url: siteUrl,
     app_title: "Mapping Multilateral Geneva: content",
     // The CMS requires a folder for files. The site has no pictures to
-    // manage: the folder is the one for the dataset that the partners replace
-    // (issue #77). A change of a file there starts the workflow
-    // .github/workflows/dataset.yml.
+    // manage: the folder is the one for the workbook of the dataset, which
+    // the entry "Dataset" saves there (issue #77). A change of a file there
+    // starts the workflow .github/workflows/dataset.yml.
     media_folder: UPLOAD_FOLDER,
     public_folder: `/${UPLOAD_FOLDER}`,
     singletons: [
       ...settingsEntries(),
-      // What the workflow did with the last upload of the dataset. The
-      // workflow writes the file; the CMS only shows it.
+      // The upload of the dataset: one field, which reads and checks the
+      // Excel workbook before a save (public/admin/dataset-field.js). The
+      // entry file keeps what was saved last; the workbook goes into the
+      // folder above.
       {
-        name: "dataset-status",
-        label: "Dataset status",
-        icon: "fact_check",
-        file: "docs/data/dataset-status.json",
+        name: "dataset",
+        label: "Dataset",
+        icon: "upload_file",
+        file: "docs/data/dataset-upload.json",
         format: "json",
-        readonly: true,
         editor: { preview: false },
         fields: [
-          { name: "updated", label: "Date", widget: "string" },
-          { name: "result", label: "Result", widget: "string" },
-          { name: "summary", label: "Summary", widget: "text" },
           {
-            name: "problems",
-            label: "Problems",
-            widget: "text",
-            required: false,
+            name: "upload",
+            label: "Excel file",
+            widget: "dataset-upload",
+            hint: "Choose the Excel workbook with the full dataset (.xlsx). The sheet with the data has the name ALL. The file is checked here before you can save it.",
+            current: dataset,
           },
         ],
       },

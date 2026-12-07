@@ -1,108 +1,97 @@
 #!/usr/bin/env node
-// Processes a dataset that the partners put into docs/data/upload/ with the
-// CMS (issue #77): clean, apply our corrections, get the positions of new
-// addresses, check. The workflow .github/workflows/dataset.yml runs it.
+// Processes the Excel workbook that the partners give in the CMS (the entry
+// "Dataset", issue #77): read the sheet, clean, apply our corrections, get
+// the positions of new addresses, check. The workflow
+// .github/workflows/dataset.yml runs it.
 //
-//   docs/data/upload/<one file>.csv    the upload
-// = docs/data/io-map-v3.source.csv     the upload, cleaned (clean-data.js)
+//   docs/data/upload/dataset.xlsx      the upload
+// = docs/data/io-map-v3.source.csv     its sheet, cleaned (in2csv, clean-data.js)
 // + docs/data/io-map-v3.csv            the file that the site runs on (correct-data.js)
 // + docs/data/geocode-v3.json          with the positions of the new addresses
-// + docs/data/dataset-status.json      what happened, for the partners (the CMS shows it)
 //
 // Usage: node scripts/process-upload.js [--from-git] [--no-positions]
-//    or: node scripts/process-upload.js --refuse "the reason"
-//   --from-git      take the uploaded file from the last commit (the workflow)
+//   --from-git      look at the files that the last commit changed (the workflow)
 //   --no-positions  do not ask for positions (a local test without the network)
-//   --refuse        only write the status "Refused" with this reason
+//
+// It needs the program in2csv (the package csvkit), as `make clean-data` does.
 //
 // Exit 0: accepted, the data files are the new ones. Exit 1: refused, the
-// data files are as before. The status file is written in both cases.
-import {readFileSync, writeFileSync, readdirSync, existsSync, renameSync, rmSync, mkdtempSync, mkdirSync} from "node:fs";
+// data files are as before. In both cases it prints what happened, with the
+// reasons of a refusal: the workflow shows this in the summary of its run.
+import {readFileSync, writeFileSync, existsSync, mkdtempSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {csvParse} from "d3-dsv";
+import {csvParse, csvFormat} from "d3-dsv";
+import {COLUMNS, WORKBOOK_NAME, sheetChoice, cleanTable, sizeProblems, countsOf} from "./lib/dataset-table.js";
 
 const UPLOAD = "docs/data/upload";
-const TARGET = `${UPLOAD}/dataset.csv`;
+const WORKBOOK = `${UPLOAD}/${WORKBOOK_NAME}`;
 const SOURCE = "docs/data/io-map-v3.source.csv";
 const OUTPUT = "docs/data/io-map-v3.csv";
 const CACHE = "docs/data/geocode-v3.json";
-const STATUS = "docs/data/dataset-status.json";
 // the files that this script changes; a refusal puts them back
 const DATA_FILES = [SOURCE, OUTPUT, "docs/data/corrections-report.csv", "docs/data/relations-check.csv", CACHE];
-// An upload with fewer rows or organisations than this part of the last
-// accepted file is not the whole dataset (an export of a filtered sheet).
-const SMALLEST_PART = 0.9;
 // More new addresses than this: we look at the upload ourselves. Each address
 // is one request to the position service, one each second.
 const MOST_NEW_ADDRESSES = 300;
 
+const KEPT = "The site has the data of the last accepted file.";
+const AGAIN = "Correct the workbook in Excel, and give it again in the entry “Dataset”.";
+
 const args = process.argv.slice(2);
 const number = (n) => n.toLocaleString("en-GB");
 
-function writeStatus(result, summary, problems = []) {
-  const updated = `${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`;
-  writeFileSync(STATUS, JSON.stringify({updated, result, summary, problems: problems.join("\n")}, null, 2) + "\n");
-  process.stderr.write(`process-upload: ${result}. ${summary}\n${problems.map((p) => `  - ${p}\n`).join("")}`);
-}
-
-if (args.includes("--refuse")) {
-  writeStatus("Refused", "The site has the data of the last accepted file.", [args[args.indexOf("--refuse") + 1]]);
-  process.exit(1);
+// What happened, as text for a person (the form of a Markdown list).
+function say(result, summary, problems = []) {
+  process.stdout.write(`${result}. ${summary}\n\n${problems.map((p) => `- ${p}\n`).join("")}`);
 }
 
 const before = new Map(DATA_FILES.filter(existsSync).map((file) => [file, readFileSync(file)]));
-function refuse(problems) {
+function refuse(problems, summary = `${KEPT} ${AGAIN}`) {
   for (const [file, content] of before) writeFileSync(file, content);
-  writeStatus("Refused", "The site has the data of the last accepted file. Correct the file and replace it again.", problems);
+  say("Refused", summary, problems);
   process.exit(1);
 }
 
-// --- 1. the uploaded file
-const isCsv = (name) => name.toLowerCase().endsWith(".csv");
-const csvs = existsSync(UPLOAD) ? readdirSync(UPLOAD).filter(isCsv) : [];
-// The files of the folder that the last commit added or changed. The CMS
-// makes one commit for each upload, so the last commit is the upload.
-let changed = [];
-let notCsv = [];
+// --- 1. the workbook
+// A file that came into the folder through the page "Assets" of the CMS, and
+// not through the entry: the site does not read it. Without this test the
+// script takes the workbook that is there, and says "Published" for a file
+// that it did not read. The CMS makes one commit for each save, so the last
+// commit is the upload.
 if (args.includes("--from-git")) {
   const diff = spawnSync("git", ["diff", "--name-only", "-z", "--diff-filter=AMR", "HEAD~1", "HEAD", "--", UPLOAD], {encoding: "utf8"});
   const names = (diff.stdout ?? "").split("\0").filter(Boolean).map((path) => path.slice(UPLOAD.length + 1));
-  changed = names.filter((name) => isCsv(name) && csvs.includes(name));
-  notCsv = names.filter((name) => !isCsv(name));
+  if (names.length > 0 && !names.includes(WORKBOOK_NAME))
+    refuse([`${names.join(", ")}: the site reads only the workbook of the entry “Dataset”. Give the Excel file there, and delete this file on the page “Assets”.`], KEPT);
 }
-// A file of another kind (a workbook of a spreadsheet program, for example):
-// the site reads only CSV. Without this test the script takes the old
-// dataset.csv, and the status says "Published" for a file that it did not read.
-if (changed.length === 0 && notCsv.length > 0)
-  refuse([`${notCsv.join(", ")}: this is not a CSV file. In the spreadsheet program, save the sheet with the data as "CSV UTF-8", and use “Replace” on dataset.csv with that file. Delete this file from the folder.`]);
-if (csvs.length === 0) {
-  // Someone deleted the file: the last accepted one comes back. Git keeps
-  // no empty folder, so the folder can be gone, too.
-  mkdirSync(UPLOAD, {recursive: true});
-  writeFileSync(TARGET, before.get(SOURCE));
-  writeStatus("Refused", "The folder had no CSV file. The last accepted file is back in the folder.", ["Use “Replace” on dataset.csv to give a new file."]);
-  process.exit(1);
-}
-const name = changed.length === 1 ? changed[0] : csvs.length === 1 ? csvs[0] : changed.length === 0 && csvs.includes("dataset.csv") ? "dataset.csv" : null;
-if (name == null) refuse([`The folder has more than one new CSV file: ${(changed.length > 0 ? changed : csvs).join(", ")}. Delete the files that are not the dataset.`]);
-const input = `${UPLOAD}/${name}`;
+if (!existsSync(WORKBOOK)) refuse(["The site has no workbook. Choose the Excel file in the entry “Dataset”, and save."], KEPT);
 
-// --- 2. clean
-const node = (script, ...scriptArgs) => spawnSync(process.execPath, [script, ...scriptArgs], {encoding: "utf8", maxBuffer: 1 << 28});
-const errorLine = (run) => (run.stderr ?? "").split("\n").find((line) => /^(error|correct-data):/.test(line))?.replace(/^(error|correct-data): */, "") ?? "The step stopped.";
-const clean = node("scripts/clean-data.js", input);
-if (clean.status !== 0) refuse([`${name}: ${errorLine(clean)}`]);
-writeFileSync(SOURCE, clean.stdout);
-const report = clean.stderr.split("\n").map((line) => line.trim());
-const problems = [
-  // a value of the columns event or filterCategory that the site does not know
-  ...report.filter((line) => /^unmapped value kept as-is: (event|filterCategory):/.test(line)).map((line) => line.replace("unmapped value kept as-is: ", "A value that the site does not know, in the column ")),
-  ...report.filter((line) => line.startsWith("incomplete row")).slice(0, 10).map((line) => `A row has no year or no uniqueName: ${line.replace("incomplete row ", "row ").replace(" (kept)", "")}`),
-];
+// --- 2. read the sheet (in2csv, as `make clean-data` does) and clean it
+const run = (program, ...programArgs) => spawnSync(program, programArgs, {encoding: "utf8", maxBuffer: 1 << 28});
+const lastLine = (text) => (text ?? "").trim().split("\n").at(-1) ?? "";
+const sheets = run("in2csv", "--names", WORKBOOK);
+if (sheets.error) refuse([`The check cannot start: the program in2csv is not there (${sheets.error.code}). The site team must look at it.`], KEPT);
+if (sheets.status !== 0)
+  refuse(["The site cannot read the file as an Excel workbook. In Excel, save it as “Excel Workbook (.xlsx)”, and give it again in the entry “Dataset”."], KEPT);
+const {sheet, problem} = sheetChoice(sheets.stdout.split("\n").filter((name) => name.trim() !== ""));
+if (problem) refuse([problem]);
+const table = run("in2csv", "--sheet", sheet, WORKBOOK);
+if (table.status !== 0) refuse([`The site cannot read the sheet ${JSON.stringify(sheet)}: ${lastLine(table.stderr)}`]);
+// The same cleaning as scripts/clean-data.js, with the same rules as the
+// check of the CMS before the save. Its defects: a column that is not
+// there, a value of the columns event or filterCategory that the site does
+// not know, a row without a year or a uniqueName, a year that is not possible.
+const raw = csvParse(table.stdout);
+const cleaned = cleanTable({columns: raw.columns, rows: raw}, {thisYear: new Date().getUTCFullYear()});
+if (cleaned.stop) refuse([cleaned.stop]);
+writeFileSync(SOURCE, csvFormat(cleaned.rows, [...COLUMNS.values()]) + "\n");
+const problems = [...cleaned.problems];
 
 // --- 3. our corrections; a rule that does not apply to the new data is skipped
+const node = (script, ...scriptArgs) => run(process.execPath, script, ...scriptArgs);
+const errorLine = (result) => (result.stderr ?? "").split("\n").find((line) => /^(error|correct-data):/.test(line))?.replace(/^(error|correct-data): */, "") ?? "The step stopped.";
 const summaryFile = join(mkdtempSync(join(tmpdir(), "io-map-upload-")), "corrections.json");
 const correct = node("scripts/correct-data.js", "--lenient", "--summary", summaryFile);
 if (correct.status !== 0) refuse([`Our corrections stopped: ${errorLine(correct)}`]);
@@ -111,12 +100,8 @@ const corrections = JSON.parse(readFileSync(summaryFile, "utf8"));
 // --- 4. check the result against the last accepted file
 const rows = csvParse(readFileSync(OUTPUT, "utf8"));
 const previous = before.has(OUTPUT) ? csvParse(before.get(OUTPUT).toString("utf8")) : [];
-const organisations = (list) => new Set(list.map((row) => row.uniqueName)).size;
-const thisYear = new Date().getUTCFullYear();
-const wrongYear = rows.filter((row) => !/^\d{4}$/.test(row.year) || +row.year < 1900 || +row.year > thisYear + 1);
-if (wrongYear.length > 0) problems.push(`${number(wrongYear.length)} rows have a year that is not possible. The first: ${JSON.stringify(wrongYear[0].year)} for ${JSON.stringify(wrongYear[0].uniqueName)}.`);
-for (const [what, now, then] of [["rows", rows.length, previous.length], ["organisations", organisations(rows), organisations(previous)]])
-  if (now < then * SMALLEST_PART) problems.push(`The file has ${number(now)} ${what}. The last accepted file has ${number(then)}. This looks like a part of the dataset only.`);
+const counts = countsOf(rows);
+problems.push(...sizeProblems(counts, countsOf(previous)));
 if (corrections.linksWithDefect > 0) problems.push(`${corrections.linksWithDefect} links between entries have a defect (events succeeds, splitFrom, mergedFrom, absorbed): see docs/data/relations-check.csv.`);
 
 // --- 5. positions for the addresses that are new
@@ -127,22 +112,20 @@ if (fresh.length > MOST_NEW_ADDRESSES) problems.push(`The file has ${number(fres
 if (problems.length > 0) refuse(problems);
 if (fresh.length > 0 && !args.includes("--no-positions")) {
   const positions = node("scripts/geocode.js");
-  if (positions.status !== 0) refuse(["The position service did not answer. Replace the file again later."]);
+  if (positions.status !== 0) refuse(["The position service did not answer. Give the workbook again later."], KEPT);
 }
 const cache = cached();
 const noPosition = fresh.filter((address) => cache[address] == null);
 
-// --- 6. accepted: the folder keeps one file, with the fixed name
-if (input !== TARGET) renameSync(input, TARGET);
-for (const other of csvs) if (other !== name && other !== "dataset.csv") rmSync(`${UPLOAD}/${other}`);
+// --- 6. accepted
 const years = rows.map((row) => +row.year);
-writeStatus(
+say(
   "Published",
   [
-    `${number(rows.length)} rows, ${number(organisations(rows))} organisations, ${Math.min(...years)} to ${Math.max(...years)}.`,
+    `${number(counts.rows)} rows, ${number(counts.organisations)} organisations, ${Math.min(...years)} to ${Math.max(...years)}.`,
     `New addresses: ${fresh.length}${fresh.length > 0 ? `, of which without a position (no marker on the map): ${noPosition.length}` : ""}.`,
     corrections.skipped.length > 0 ? `Corrections of the site team that the new file does not need: ${corrections.skipped.map((rule) => rule.id).join(", ")}.` : "",
-    "The site shows the new data some minutes after this time.",
+    "The site shows the new data some minutes after the deploy starts.",
   ].filter(Boolean).join(" "),
   noPosition.slice(0, 20).map((address) => `No position found for the address: ${address}`),
 );

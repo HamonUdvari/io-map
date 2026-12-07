@@ -15,6 +15,23 @@
          Local editing needs no sign-in: start the dev server, open
          http://localhost:4321/io-map/admin/index.html in a Chromium browser
          and choose "Work with Local Repository". See the README. -->
+    <script>
+      // The page starts the CMS itself, after it has added the field for the
+      // dataset (see below).
+      window.CMS_MANUAL_INIT = true;
+    </script>
     <script src="https://unpkg.com/@sveltia/cms@^5/dist/sveltia-cms.js"></script>
+    <script type="module">
+      // The field "Excel file" of the entry "Dataset" (issue #77). If its
+      // code does not load, the CMS starts without it: the other entries
+      // must stay usable.
+      try {
+        const { registerDatasetField } = await import("./dataset-field.js");
+        registerDatasetField(window.CMS);
+      } catch (error) {
+        console.error("The field for the dataset did not load.", error);
+      }
+      window.CMS.init();
+    </script>
   </body>
 </html>

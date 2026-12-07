@@ -30,8 +30,7 @@ The team changes the parameters and the words of the site in [Sveltia CMS](https
 * The CMS has fixed entries. An editor cannot add or delete an entry.
   * **Map parameters** (`src/data/map-settings.json`): clusters and dots, marker style, category colours, nearest organisations, basemap.
   * **Texts** (`src/data/text.en.json`): the label and the short name of each category, and the sentences of the information box.
-  * **Dataset status** (`docs/data/dataset-status.json`): read-only, the result of the last dataset upload.
-* **Assets** has one folder with `dataset.csv`: see "Dataset upload" below.
+  * **Dataset** (`docs/data/dataset-upload.json`): the upload of the Excel workbook with the data. See "Dataset upload" below.
 * **A save is a publication.** The CMS commits to `main`, and each commit to `main` starts the deploy. The change is online after about 5 minutes.
 * The CMS refuses a value that is not possible: a number out of its range, an empty label, a sentence with a placeholder that it does not have. The build checks the same rules (`src/lib/settings-saved.js`, `src/lib/sentences.js`). If a wrong value comes in by hand, the build stops and the site that is online stays as it is.
 
@@ -51,18 +50,24 @@ Local use, with no sign-in and no commit:
 
 Dataset upload (issue #77):
 
-1. In the CMS, open **Assets** and download `dataset.csv`.
-2. Change it in a spreadsheet program and save it as CSV in UTF-8. The separator can be `,` or `;`.
-3. In the CMS, select the file and use **Replace**.
-4. The workflow `.github/workflows/dataset.yml` runs `scripts/process-upload.js`: clean, our corrections, positions for new addresses, checks, and a build of the site.
-5. If all steps pass, the workflow commits the result and starts the deploy. If a step fails, the data stays as it is. The entry **Dataset status** says what happened and why.
+1. In the CMS, open the entry **Dataset** and choose the Excel workbook (`.xlsx`) with the full dataset. The sheet with the data has the name `ALL`. A workbook with one sheet can have another name for it.
+2. The field reads the workbook in the browser and checks its table. A file with a defect cannot be saved: the field lists the defects.
+3. Select **Save**. The CMS saves the workbook as `docs/data/upload/dataset.xlsx`, whatever its name was.
+4. The workflow `.github/workflows/dataset.yml` runs `scripts/process-upload.js`: read the sheet, clean, our corrections, positions for new addresses, checks, and a build of the site.
+5. If all steps pass, the workflow commits the result and starts the deploy. If a step fails, the data stays as it is, and the run of the workflow is red. The summary of the run says what happened and why (GitHub, tab **Actions**, workflow "Dataset upload"). The CMS does not show this result: the data changes rarely, and the site team looks at a refusal.
 
 To know:
 
-* A correction rule that does not apply to the new file is skipped and listed in the status. Delete it from `docs/data/corrections.csv` then. `make correct-data` stays strict.
+* A correction rule that does not apply to the new file is skipped and listed in the summary of the run. Delete it from `docs/data/corrections.csv` then. `make correct-data` stays strict.
 * A new address gets its position from Nominatim, before our audit (`make geocode-audit`). An address with no result has no marker.
-* The upload is refused when it has less than 90 % of the rows or of the organisations of the last accepted file, a value of `event` or `filterCategory` that the site does not know, a year that is not possible, or more than 300 new addresses.
-* `make process-upload` runs the same steps on the local files, without the position service.
+* The upload is refused when a column is not there, when it has less than 90 % of the rows or of the organisations of the last accepted file, a value of `event` or `filterCategory` that the site does not know, a row without a year or a `uniqueName`, a year that is not possible, or more than 300 new addresses. The field of the CMS makes all these checks but the last one before the save. The workflow makes them again, and it also applies our corrections and checks the links between entries.
+* The rules are in one file, `scripts/lib/dataset-table.js`. The scripts load it, and the CMS page loads the same file (`src/pages/admin/dataset-table.js.js` serves it).
+* The field is `public/admin/dataset-field.js`. It reads the workbook with [officeparser](https://github.com/harshankur/officeParser) 6.1.1 (the reader of io-bio), which the page loads from a CDN when a person chooses a file, with an integrity check. If the reader does not load, the field says so and the file can be saved: the workflow checks it. The workflow reads the workbook with `in2csv`, as `make clean-data` does.
+* A reason of a refusal gives the row numbers of the sheet and, for `event` and `filterCategory`, the possible values. The same sentences show in the field (before the save) and in the summary of the workflow run (after its check).
+* A limit of the reader in the browser: it reads a workbook that Excel or LibreOffice saved correctly. In a workbook that a script wrote with text in the cells themselves ("inline strings"), it drops a cell whose text starts or ends with a space, and it gives `&amp;` for `&`. Such a file can be refused by mistake. Open it in Excel and save it again. The workflow (`in2csv`) reads both forms correctly.
+* The workbook is in the repository, with all that it contains (other sheets, comments, the names in the document properties).
+* The entry **Dataset** has a button that downloads the workbook that was saved last, with the name that the file had. It shows after the first save. This is the file of the last save, also when the workflow refused it.
+* `make process-upload` runs the same steps on the local files, without the position service. It needs `docs/data/upload/dataset.xlsx`.
 * To check a file without a publication: run the workflow by hand ("Run workflow") with the switch off.
 
 How it is made:

@@ -37,8 +37,9 @@ data-diff:
 	-git --no-pager diff --no-index --word-diff $(SOURCE_CSV) $(DATA_CSV)
 
 # What the workflow does with an upload of the partners (issue #77), here
-# without the position service: clean, correct (a rule that does not apply is
-# skipped), check. It writes docs/data/dataset-status.json.
+# without the position service: read the sheet of the workbook
+# docs/data/upload/dataset.xlsx, clean, correct (a rule that does not apply is
+# skipped), check. It prints what happened.
 process-upload:
 	node scripts/process-upload.js --no-positions
 

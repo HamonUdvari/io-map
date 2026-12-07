@@ -1,27 +1,30 @@
 name: Dataset upload
 
-# The partners replace docs/data/upload/dataset.csv in the CMS (issue #77).
-# This workflow cleans the file, applies our corrections, gets the positions
-# of new addresses, checks the result and builds the site with it.
+# The partners give their Excel workbook in the entry "Dataset" of the CMS
+# (issue #77). The CMS saves it as docs/data/upload/dataset.xlsx. This
+# workflow reads its sheet, cleans it, applies our corrections, gets the
+# positions of new addresses, checks the result and builds the site with it.
 # - All steps pass: it commits the result and starts the deploy.
-# - A step fails: it commits only the status file. The site and its data stay
-#   as they are, and the run is red (GitHub sends a mail to the person who
-#   made the upload).
-# The entry "Dataset status" of the CMS shows the status file in both cases.
+# - A step fails: it commits nothing. The site and its data stay as they
+#   are, and the run is red. GitHub tells the person who made the upload, if
+#   their notification settings ask for it.
+# The summary of the run says what happened, with the reasons of a refusal.
 on:
   push:
     branches: [main]
     paths:
       - "docs/data/upload/**"
+      # the entry file: a save of the same workbook again also gets a check
+      - "docs/data/dataset-upload.json"
   workflow_dispatch:
     inputs:
       publish:
-        description: "Commit the result and start the deploy. Off: only check the file that is in the folder."
+        description: "Commit the result and start the deploy. Off: only check the workbook that is in the folder."
         type: boolean
         default: false
 
 permissions:
-  contents: write # commit the result and the status
+  contents: write # commit the result
   actions: write # start the deploy workflow
 
 concurrency:
@@ -43,21 +46,25 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # in2csv reads the sheet of the workbook, as `make clean-data` does
+      - run: pipx install csvkit==2.2.0
 
-      - name: Clean, correct, get positions, check
+      - name: Read the sheet, clean, correct, get positions, check
         id: process
         env:
           # optional contact for the operators of the position service
           GEOCODE_CONTACT: ${{ vars.GEOCODE_CONTACT }}
         run: |
-          if node scripts/process-upload.js --from-git; then
+          # the script prints what happened: keep it for the summary
+          if node scripts/process-upload.js --from-git > "$RUNNER_TEMP/dataset-result.md"; then
             echo "accepted=true" >> "$GITHUB_OUTPUT"
           else
             echo "accepted=false" >> "$GITHUB_OUTPUT"
           fi
+          cat "$RUNNER_TEMP/dataset-result.md"
 
       # A file that passes the checks must also give a site that builds. If
-      # not, put the data back and write the status "Refused".
+      # not, put the data back.
       - name: Build the site with the new data
         id: build
         if: steps.process.outputs.accepted == 'true'
@@ -67,24 +74,22 @@ jobs:
           else
             git checkout -- docs/data
             git clean -fd docs/data
-            node scripts/process-upload.js --refuse "The site cannot be built with this file. The site team must look at it." || true
+            echo "Refused. The site cannot be built with this file. The site has the data of the last accepted file. The site team must look at it." > "$RUNNER_TEMP/dataset-result.md"
             echo "accepted=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Show the status
+      - name: Show what happened
         run: |
           {
-            echo "## Dataset status"
-            echo '```json'
-            cat docs/data/dataset-status.json
-            echo '```'
+            echo "## Dataset upload"
+            cat "$RUNNER_TEMP/dataset-result.md"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Accepted: the data files and the status. Refused: the status only (the
-      # script put the data files back). A push with the token of the workflow
+      # Only an accepted file changes the data files (the script puts them
+      # back when it refuses a file). A push with the token of the workflow
       # starts no other workflow, so this commit does not start this one again.
       - name: Commit the result
-        if: env.PUBLISH == 'true'
+        if: env.PUBLISH == 'true' && steps.build.outputs.accepted == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -93,11 +98,7 @@ jobs:
             echo "Nothing changed."
             exit 0
           fi
-          if [ "${{ steps.build.outputs.accepted }}" = "true" ]; then
-            git commit -m "chore(data): publish the uploaded dataset"
-          else
-            git commit -m "chore(data): refuse the uploaded dataset"
-          fi
+          git commit -m "chore(data): publish the uploaded dataset"
           # another save in the CMS can come in between: put this commit on top
           for attempt in 1 2 3 4 5; do
             if git pull --rebase origin main && git push origin HEAD:main; then
@@ -117,5 +118,5 @@ jobs:
       - name: Mark the run as failed when the file was refused
         if: steps.build.outputs.accepted != 'true'
         run: |
-          echo "The upload was refused. See the status above."
+          echo "The upload was refused. See the summary of this run."
           exit 1
