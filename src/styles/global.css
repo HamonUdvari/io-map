@@ -37,11 +37,11 @@
   --color-io-ngo-500: #7fc97f; /* Non-governmental Organisations */
   --color-io-io-500: #beaed4; /* International Organisations */
   /* The fourth category (the Graduate Institute and its predecessors; Figma:
-     special). All four colours are from the d3 scheme "Accent". The magenta is
-     the one free colour of the set that shows as a dot on white and keeps
-     neutral-950 text readable on a tinted drawer. The colours become
-     parameters of the CMS (issue #53). */
-  --color-io-special-500: #f0027f;
+     special). The first three colours are from the d3 scheme "Accent". This
+     one is a choice of the team (7 Dec 2026): a light red, in place of the
+     magenta of that scheme. The colours become parameters of the CMS
+     (issue #53). */
+  --color-io-special-500: #f99090;
 
   /* The look of a map marker (.marker). Each value is a setting
      (src/lib/settings-schema.js, group "markerStyle"): the tuning panel

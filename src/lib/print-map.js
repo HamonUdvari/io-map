@@ -59,7 +59,7 @@ export const PRINT_PARAMS = {
   instituteGroup: {
     id: "graduate-institute",
     category: "Special Category",
-    fill: "#f0027f", // the colour of the fourth category on the site
+    fill: "#f99090", // the colour of the fourth category on the site
   },
   stroke: "#f8f8f8",
   concurrency: 8, // parallel tile requests
