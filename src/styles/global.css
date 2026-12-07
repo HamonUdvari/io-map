@@ -1206,6 +1206,18 @@
       }
     }
 
+    /* Text before the first heading has a section without a heading: it has
+       no number, and on a wide screen its text is in the text column. */
+    .about-section:not(:has(> .about-heading)) {
+      @apply [counter-increment:none];
+
+      @variant desktop {
+        > .about-text {
+          @apply col-start-2;
+        }
+      }
+    }
+
     /* A heading with its number (Figma "Section/Heading"): the number, a
        space, the title. The heading of a section and a heading in the text
        have the same look; the number gives the level. */
@@ -1261,6 +1273,12 @@
         @apply underline [text-underline-position:from-font];
       }
 
+      /* A line break that an editor makes in the CMS (Shift+Enter) is a
+         plain line end in the Markdown file. Show it as a line break. */
+      p {
+        @apply whitespace-pre-line;
+      }
+
       /* A list: the sign of an item has its own column, so the lines of a
          long item start at one edge. A dash for a plain list, a letter for
          the list with an order. The second value of the dash gives it an
@@ -1272,7 +1290,13 @@
       }
 
       li {
-        @apply grid grid-cols-[1rem_1fr] gap-x-2 [counter-increment:item];
+        @apply grid grid-cols-[1rem_1fr] gap-x-2 gap-y-2 [counter-increment:item];
+
+        /* all that an item has is in the text column: a second paragraph
+           and a list inside the item, too */
+        > * {
+          @apply col-start-2;
+        }
 
         &::before {
           content: "\2013";

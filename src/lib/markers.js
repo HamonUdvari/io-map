@@ -11,7 +11,7 @@ import { h, render } from "preact";
 import { effect } from "./state.js";
 import { SETTINGS, settingsVersion } from "./settings.js";
 import { pushApart, worldPx } from "./marker-layout.js";
-import { filteredPoints, categoryKey, CATEGORY_ORDER } from "./orgs.js";
+import { filteredPoints, categoryKey, nameOf, CATEGORY_ORDER } from "./orgs.js";
 import MarkerTip from "../components/MarkerTip";
 import {
   groupByCoordinate,
@@ -226,7 +226,7 @@ const raise = (event) => {
 
 const tipRow = (d) => ({
   id: d.uniqueName,
-  name: d.nameEN,
+  name: nameOf(d),
   category: categoryKey(d),
 });
 

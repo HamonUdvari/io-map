@@ -13,6 +13,22 @@ import overridesText from "../../docs/data/geocode-overrides.csv?raw";
 import { csvParse } from "d3";
 import { joinGeocode } from "../../docs/lib/io-data.js";
 import { CATEGORY_KEYS, CATEGORY_ORDER } from "./categories.js";
+import { locale } from "./locale.js";
+
+// The dataset has a French name (nameFR) for most rows and a French note
+// (notesFR) for some. The French page shows them, and the English value where
+// the row has no French one (issue #76). "no" is the placeholder of the sheet
+// for "none".
+const filled = (text) =>
+  Boolean(text) && !["", "no"].includes(String(text).trim().toLowerCase());
+
+/** The name of a row in the language of the page. */
+export const nameOf = (d) =>
+  locale.value === "fr" && filled(d.nameFR) ? d.nameFR : d.nameEN;
+
+/** The note of a row in the language of the page. */
+export const noteOf = (d) =>
+  locale.value === "fr" && filled(d.notesFR) ? d.notesFR : d.notesEN;
 import { pinnedOrgs } from "./state.js";
 
 // Presence rule knobs.
@@ -99,7 +115,10 @@ for (const d of rows) {
     year: d.year,
     event: d.event,
     id: other,
-    note: d.notesEN,
+    // read at the moment of use: the note follows the language
+    get note() {
+      return noteOf(d);
+    },
   });
   addLink(linksAfter, other, {
     year: d.year,
@@ -129,7 +148,7 @@ export function orgNameIn(id, year) {
     if (first == null || y < first.year) first = state;
     if (y <= year && (best == null || y > best.year)) best = state;
   }
-  return (best ?? first).nameEN;
+  return nameOf(best ?? first);
 }
 
 // The year in which to show an entry that a link opens: `year` when the entry

@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { t } from "../lib/i18n.js";
 
 // The pin button (Figma "PinButton"): a round pin, like the round dots on
 // the map. An outline when the organisation is not pinned, filled when it is.
@@ -28,7 +29,7 @@ export default function PinButton({
       type="button"
       class={clsx("pin-button", className)}
       aria-pressed={pinned}
-      aria-label={`Pin ${name}`}
+      aria-label={t("pin", { name })}
       onClick={onToggle}
     >
       <svg

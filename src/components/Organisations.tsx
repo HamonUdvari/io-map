@@ -20,8 +20,11 @@ import {
   filteredPoints,
   categoryKey,
   nameMatches,
+  nameOf,
+  orgNameIn,
   nearestPresentYear,
 } from "../lib/orgs.js";
+import { t, compareNames } from "../lib/i18n.js";
 import { orgInfo, orgStatus, eventGroups, nearestTo } from "../lib/org-info.js";
 import { settingsVersion } from "../lib/settings.js";
 import Drawer, { type DrawerState } from "./Drawer";
@@ -207,7 +210,7 @@ export default function Organisations({
               d.long <= bbox[2] &&
               d.lat <= bbox[3]),
         )
-  ).sort((a: any, b: any) => a.nameEN.localeCompare(b.nameEN));
+  ).sort((a: any, b: any) => compareNames(nameOf(a), nameOf(b)));
   // "Pinned (n)": a pinned organisation without a map point this year (not
   // present, or no known address) stays in the list, so a pin does not go
   // away while the year moves
@@ -217,15 +220,17 @@ export default function Organisations({
   const rows = [
     ...visible.map((d: any) => ({
       id: d.uniqueName,
-      name: d.nameEN,
+      name: nameOf(d),
       category: categoryKey(d),
       pinned: pins.includes(d.uniqueName),
     })),
     ...absentPins.map((id) => ({
       id,
-      name: id,
+      // the name of the entry in this year, in the language of the page:
+      // the identifier is not a name (it is English, and it can differ)
+      name: orgNameIn(id, year.value),
       pinned: true,
-      right: `not on the map in ${year.value}`,
+      right: t("notOnMap", { year: year.value }),
     })),
   ];
   // why the list has no rows; null when it has rows
@@ -261,7 +266,7 @@ export default function Organisations({
       titleId={listTitleId}
       header={
         <CategoryCounts
-          title="Organisations"
+          title={t("listTitle")}
           titleId={listTitleId}
           all={{ count: visible.length, total: present.length }}
           counts={counts}

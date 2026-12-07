@@ -33,5 +33,8 @@
   "basemap": {
     "lineTone": 0.62,
     "backgroundTone": 0.27
+  },
+  "site": {
+    "searchEngines": true
   }
 }

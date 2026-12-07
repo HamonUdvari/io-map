@@ -1,5 +1,6 @@
 import { useRef } from "preact/hooks";
 import clsx from "clsx";
+import { t } from "../lib/i18n.js";
 
 // The years that the slider covers by default. Code that sets the year from
 // another place (a year of the infobox timeline) stays inside this range.
@@ -20,7 +21,7 @@ export default function Timeline({
   onChange,
   min = YEAR_FIRST,
   max = YEAR_LAST,
-  label = "Year",
+  label = t("year"),
   class: className,
 }: {
   value: number;

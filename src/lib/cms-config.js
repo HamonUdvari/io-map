@@ -11,6 +11,8 @@
 //   the data.
 // - A save is a commit to the main branch, and each commit to it is published.
 import { SETTINGS_GROUPS, SETTINGS_SCHEMA } from "./settings-schema.js";
+import { LOCALES, DEFAULT_LOCALE } from "./locale.js";
+import { SITE_IMAGES_FOLDER } from "./site-images.js";
 
 /** @typedef {import("./settings-schema.js").SettingField} SettingField */
 
@@ -25,37 +27,45 @@ const ENTRIES = {
     icon: "tune",
     file: "src/data/map-settings.json",
   },
+  // one file for each language: the CMS shows the languages side by side
   text: {
     name: "texts",
     label: "Texts",
     icon: "translate",
-    file: "src/data/text.en.json",
+    file: "src/data/text.{{locale}}.json",
+    i18n: true,
   },
 };
 
 /**
- * The rule for the text of a sentence: braces only around the placeholders
- * that the sentence has. The same rule stops the build (src/lib/sentences.js);
+ * The rule for a text (a label or a sentence): braces only around the
+ * placeholders that the text has. The same rule stops the build (src/lib/sentences.js);
  * here the CMS refuses the text before the save.
  * @param {string[]} placeholders
  * @returns {[string, string]} a regular expression and the message
  */
 export function sentencePattern(placeholders) {
   if (placeholders.length === 0)
-    return ["^[^{}]*$", "This sentence has no placeholder: do not use braces."];
+    return ["^[^{}]*$", "This text has no placeholder: do not use braces."];
   const names = placeholders.map((name) => `{${name}}`).join(", ");
   return [
     `^(?:[^{}]|\\{(?:${placeholders.join("|")})\\})*$`,
-    `Use braces only for the placeholders of this sentence: ${names}.`,
+    `Use braces only for the placeholders of this text: ${names}.`,
   ];
 }
 
 /**
  * One setting as a field of the CMS.
  * @param {SettingField} field
+ * @param {boolean} translated the field has a value for each language
  */
-function cmsField(field) {
-  const base = { name: field.key, label: field.label, hint: field.hint };
+function cmsField(field, translated) {
+  const base = {
+    name: field.key,
+    label: field.label,
+    ...(field.hint && { hint: field.hint }),
+    ...(translated && { i18n: true }),
+  };
   if (field.type === "number")
     return {
       ...base,
@@ -72,8 +82,10 @@ function cmsField(field) {
     return { ...base, widget: "color", allowInput: true };
   return {
     ...base,
-    widget: "string",
+    // one line, or several lines for a text of full sentences
+    widget: field.multiline ? "text" : "string",
     required: !field.optional,
+    ...(field.maxLength && { maxlength: field.maxLength }),
     ...(field.placeholders && { pattern: sentencePattern(field.placeholders) }),
   };
 }
@@ -106,13 +118,71 @@ export function cmsConfig({ siteUrl, dataset }) {
     site_url: siteUrl,
     display_url: siteUrl,
     app_title: "Mapping Multilateral Geneva: content",
+    // The languages of the words. Each language has its own text file.
+    i18n: {
+      structure: "multiple_files",
+      locales: LOCALES,
+      default_locale: DEFAULT_LOCALE,
+    },
     // The CMS requires a folder for files. The site has no pictures to
     // manage: the folder is the one for the workbook of the dataset, which
     // the entry "Dataset" saves there (issue #77). A change of a file there
     // starts the workflow .github/workflows/dataset.yml.
     media_folder: UPLOAD_FOLDER,
     public_folder: `/${UPLOAD_FOLDER}`,
+    // The images of the site (issue #89): the icons and the image of a shared
+    // link, in their own folder of the Asset Library. Each file has a fixed
+    // name and size (src/lib/site-images.js): an editor selects a file and
+    // uses "Replace". The CMS shows the size of the file that is there.
+    asset_collections: [
+      {
+        name: "site-images",
+        label: "Site images",
+        icon: "image",
+        media_folder: `/public/${SITE_IMAGES_FOLDER}`,
+        // with the folder of the site (/io-map): the CMS makes the public
+        // address of a file from the server name and this path
+        public_folder: `${new URL(siteUrl).pathname.replace(/\/$/, "")}/${SITE_IMAGES_FOLDER}`,
+      },
+    ],
     singletons: [
+      // The About text (issue #80): one free text for each language. The
+      // file is Markdown with no front matter (format "raw"). The editor has
+      // only the formatting that the page can show: the build stops on any
+      // other element (src/lib/rehype-about-sections.js). The partners
+      // cannot add a page: this is the one text entry.
+      {
+        name: "about",
+        label: "About",
+        icon: "article",
+        file: "src/content/about/{{locale}}.md",
+        format: "raw",
+        i18n: true,
+        // no preview pane: the two languages show side by side
+        editor: { preview: false },
+        fields: [
+          {
+            name: "body",
+            label: "Text",
+            hint: "Each heading of the first level starts a numbered section. For a line break inside a paragraph, press Shift+Enter.",
+            widget: "richtext",
+            i18n: true,
+            modes: ["rich_text"],
+            buttons: [
+              "bold",
+              "italic",
+              "link",
+              "heading-two",
+              "heading-three",
+              "heading-four",
+              "bulleted-list",
+              "numbered-list",
+            ],
+            editor_components: [],
+            use_markdown_shortcuts: false,
+          },
+        ],
+      },
       ...settingsEntries(),
       // The upload of the dataset: one field, which reads and checks the
       // Excel workbook before a save (public/admin/dataset-field.js). The
@@ -152,7 +222,10 @@ function settingsEntries() {
         label,
         widget: "object",
         collapsed: true,
-        fields: SETTINGS_SCHEMA.filter((f) => f.group === group).map(cmsField),
+        ...(file === "text" && { i18n: true }),
+        fields: SETTINGS_SCHEMA.filter((f) => f.group === group).map((f) =>
+          cmsField(f, file === "text"),
+        ),
       }),
     ),
   }));

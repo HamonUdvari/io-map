@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { t } from "../lib/i18n.js";
 
 /** one piece of a title: plain text, or another entry (its name is a link) */
 export type TitlePart = string | { id: string; name: string };
@@ -52,7 +53,7 @@ export default function TimelineEntry({
           <button
             type="button"
             onClick={onSelect}
-            aria-label={`Show the map in ${year}`}
+            aria-label={t("showMapIn", { year })}
           >
             {year}
           </button>
