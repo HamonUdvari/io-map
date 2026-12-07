@@ -6,8 +6,9 @@ name: Dataset upload
 # positions of new addresses, checks the result and builds the site with it.
 # - All steps pass: it commits the result and starts the deploy.
 # - A step fails: it commits nothing. The site and its data stay as they
-#   are, and the run is red. GitHub tells the person who made the upload, if
-#   their notification settings ask for it.
+#   are, and the run is red. GitHub sends no mail for it: a save in the CMS
+#   is a push of the GitHub App of the sign-in service, not of a person. The
+#   page "Publication" of the CMS shows the refusal, with a link to the run.
 # - The site has no workbook: it does nothing, and the run is green.
 # The summary of the run says what happened, with the reasons of a refusal.
 on:

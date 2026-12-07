@@ -40,6 +40,15 @@
       } catch (error) {
         console.error("The field for the dataset did not load.", error);
       }
+      // The page "Publication": the state of the site and of the dataset.
+      // If its code does not load, the CMS starts without it.
+      try {
+        const { registerPublicationPage } =
+          await import("./publication-page.js");
+        registerPublicationPage(window.CMS);
+      } catch (error) {
+        console.error("The page for the publication did not load.", error);
+      }
       window.CMS.init();
     </script>
   </body>
