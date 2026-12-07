@@ -8,6 +8,7 @@ name: Dataset upload
 # - A step fails: it commits nothing. The site and its data stay as they
 #   are, and the run is red. GitHub tells the person who made the upload, if
 #   their notification settings ask for it.
+# - The site has no workbook: it does nothing, and the run is green.
 # The summary of the run says what happened, with the reasons of a refusal.
 on:
   push:
@@ -19,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Commit the result and start the deploy. Off: only check the workbook that is in the folder."
+        description: "Commit the result and start the deploy (on the main branch only). Off: only check the workbook that is in the folder."
         type: boolean
         default: false
 
@@ -27,6 +28,7 @@ permissions:
   contents: write # commit the result
   actions: write # start the deploy workflow
 
+# One run at a time: a second upload waits for the end of the first one.
 concurrency:
   group: dataset-upload
   cancel-in-progress: false
@@ -35,12 +37,18 @@ jobs:
   process:
     runs-on: ubuntu-latest
     env:
-      # a run by hand publishes only when its switch is on
-      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+      # Only the main branch is published. A run by hand publishes only when
+      # its switch is on.
+      PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish) }}
     steps:
+      # The newest state of the branch, not the commit of the save. A run can
+      # wait for the run of an upload before it, and that run puts its data
+      # on the branch. A run that starts from its own commit does not have
+      # that data: its result on top of it is a mix of the two workbooks.
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 2 # the script reads which file the last commit changed
+          ref: ${{ github.ref_name }}
+          fetch-depth: 50 # the script reads which files the commits of the save changed
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -55,27 +63,37 @@ jobs:
           # optional contact for the operators of the position service
           GEOCODE_CONTACT: ${{ vars.GEOCODE_CONTACT }}
         run: |
-          # the script prints what happened: keep it for the summary
-          if node scripts/process-upload.js --from-git > "$RUNNER_TEMP/dataset-result.md"; then
-            echo "accepted=true" >> "$GITHUB_OUTPUT"
+          # The commits of the save: the script tests which files they
+          # changed. A run by hand has no such commits.
+          if [ "${{ github.event_name }}" = "push" ]; then
+            set -- --from-git "${{ github.event.before }}..${{ github.sha }}"
           else
-            echo "accepted=false" >> "$GITHUB_OUTPUT"
+            set --
           fi
+          # the script prints what happened: keep it for the summary
+          code=0
+          node scripts/process-upload.js "$@" > "$RUNNER_TEMP/dataset-result.md" || code=$?
           cat "$RUNNER_TEMP/dataset-result.md"
+          case "$code" in
+            0) echo "result=accepted" >> "$GITHUB_OUTPUT" ;;
+            2) echo "result=nothing" >> "$GITHUB_OUTPUT" ;;
+            *) echo "result=refused" >> "$GITHUB_OUTPUT" ;;
+          esac
 
       # A file that passes the checks must also give a site that builds. If
-      # not, put the data back.
+      # not, put the data back. The build can also stop for another cause,
+      # for example a text of the CMS that the site refuses.
       - name: Build the site with the new data
         id: build
-        if: steps.process.outputs.accepted == 'true'
+        if: steps.process.outputs.result == 'accepted'
         run: |
           if npm run build; then
-            echo "accepted=true" >> "$GITHUB_OUTPUT"
+            echo "built=true" >> "$GITHUB_OUTPUT"
           else
-            git checkout -- docs/data
+            git checkout -- docs/data geocode-misses.csv
             git clean -fd docs/data
-            echo "Refused. The site cannot be built with this file. The site has the data of the last accepted file. The site team must look at it." > "$RUNNER_TEMP/dataset-result.md"
-            echo "accepted=false" >> "$GITHUB_OUTPUT"
+            echo "Refused. The site cannot be built with the new data. The cause is this workbook, or another change of the site that stops the build. The site has the data of the last accepted file. The site team must look at it." > "$RUNNER_TEMP/dataset-result.md"
+            echo "built=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Show what happened
@@ -89,11 +107,11 @@ jobs:
       # back when it refuses a file). A push with the token of the workflow
       # starts no other workflow, so this commit does not start this one again.
       - name: Commit the result
-        if: env.PUBLISH == 'true' && steps.build.outputs.accepted == 'true'
+        if: env.PUBLISH == 'true' && steps.build.outputs.built == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A docs/data
+          git add -A docs/data geocode-misses.csv
           if git diff --cached --quiet; then
             echo "Nothing changed."
             exit 0
@@ -110,13 +128,19 @@ jobs:
           exit 1
 
       - name: Start the deploy
-        if: env.PUBLISH == 'true' && steps.build.outputs.accepted == 'true'
+        if: env.PUBLISH == 'true' && steps.build.outputs.built == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy.yml --ref main
+        run: |
+          gh workflow run deploy.yml --ref main
+          echo "Published. The site shows the new data some minutes after the deploy ends." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Mark the run as failed when the file was refused
-        if: steps.build.outputs.accepted != 'true'
+      - name: Say that this run did not publish
+        if: env.PUBLISH != 'true' && steps.build.outputs.built == 'true'
+        run: echo "Not published. This run only checked the workbook." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Mark the run as failed when the workbook was refused
+        if: steps.process.outputs.result == 'refused' || steps.build.outputs.built == 'false'
         run: |
           echo "The upload was refused. See the summary of this run."
           exit 1

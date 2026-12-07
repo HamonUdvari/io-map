@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Cleans the raw CSV extracted from the partners' xlsx (via in2csv) for the site.
-// Usage: in2csv --sheet ALL RevisedDataset.xlsx | node scripts/clean-data.js > docs/data/io-map-v3.source.csv
+// Usage: in2csv --no-inference --sheet ALL RevisedDataset.xlsx | node scripts/clean-data.js > docs/data/io-map-v3.source.csv
 //    or: node scripts/clean-data.js file.csv > docs/data/io-map-v3.source.csv
 // The second form is for a file that a person saved from a spreadsheet
 // program. Such a file can have ";" between the values, a byte order mark at

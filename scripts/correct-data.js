@@ -16,7 +16,8 @@
 // --lenient is for an upload of the partners (issue #77): a rule that does not
 // apply to the new data is skipped and listed, and the script goes on. Without
 // it, such a rule stops the script, so that we delete it.
-// --summary writes the counts and the skipped rules to a JSON file.
+// --summary writes the counts, the links with a defect and the skipped rules
+// to a JSON file.
 //
 // Actions of a rule (column `action`):
 //   setIdentifier  the rows that match get the identifier `newUniqueName`
@@ -243,5 +244,5 @@ process.stderr.write(
 if (summaryFile != null)
   writeFileSync(
     summaryFile,
-    JSON.stringify({rows: rows.length, organisations: count(rows), rules: rules.length, changes: changes.length, linksWithDefect: notOk.length, skipped}, null, 2) + "\n"
+    JSON.stringify({rows: rows.length, organisations: count(rows), rules: rules.length, changes: changes.length, linksWithDefect: notOk.length, links: notOk.map(({year, uniqueName, event, eventDetail, check}) => ({year, uniqueName, event, eventDetail, check})), skipped}, null, 2) + "\n"
   );

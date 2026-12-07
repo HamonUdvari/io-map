@@ -85,25 +85,53 @@ The About text (issue #80):
 
 Dataset upload (issue #77):
 
-1. In the CMS, open the entry **Dataset** and choose the Excel workbook (`.xlsx`) with the full dataset. The sheet with the data has the name `ALL`. A workbook with one sheet can have another name for it.
+1. In the CMS, open the entry **Dataset** and choose the Excel workbook (`.xlsx`) with the full dataset.
 2. The field reads the workbook in the browser and checks its table. A file with a defect cannot be saved: the field lists the defects.
 3. Select **Save**. The CMS saves the workbook as `docs/data/upload/dataset.xlsx`, whatever its name was.
-4. The workflow `.github/workflows/dataset.yml` runs `scripts/process-upload.js`: read the sheet, clean, our corrections, positions for new addresses, checks, and a build of the site.
-5. If all steps pass, the workflow commits the result and starts the deploy. If a step fails, the data stays as it is, and the run of the workflow is red. The summary of the run says what happened and why (GitHub, tab **Actions**, workflow "Dataset upload"). The CMS does not show this result: the data changes rarely, and the site team looks at a refusal.
+4. The workflow `.github/workflows/dataset.yml` runs `scripts/process-upload.js`. The script reads the sheet, cleans it, applies our corrections, gets positions for new addresses and makes the checks. Then the workflow builds the site.
+5. If all steps pass, the workflow commits the result and starts the deploy.
+6. If a step fails, the data stays as it is, and the run of the workflow is red.
+
+The sheet with the data has the name `ALL`. A workbook with one sheet can have another name for it.
+
+Where a person sees the result:
+
+* Before the save: in the field. A reason gives the row numbers of the sheet and, for `event` and `filterCategory`, the possible values.
+* After the save: in the summary of the run (GitHub, tab **Actions**, workflow "Dataset upload"). The CMS does not show this result. The data changes rarely, and the site team looks at a refusal.
+
+The field refuses a file before the save for these defects:
+
+* A column name is not in row 1 of the sheet.
+* A value of `event` or `filterCategory` is not in the list of the site.
+* A row has no year or no `uniqueName`.
+* A year is not possible.
+* The sheet has less than 90 % of the rows or of the organisations of the data of the site.
+
+The workflow makes the same checks again. It also refuses a file for these defects:
+
+* One of our corrections stops.
+* A link between two entries has a defect (the events `succeeds`, `splitFrom`, `mergedFrom`, `absorbed`).
+* The file has more than 300 new addresses.
+* The position service does not answer for a new address.
+* The site does not build.
 
 To know:
 
-* A correction rule that does not apply to the new file is skipped and listed in the summary of the run. Delete it from `docs/data/corrections.csv` then. `make correct-data` stays strict.
+* The workflow skips a correction rule that does not apply to the new file, and lists it in the summary of the run. Delete the rule from `docs/data/corrections.csv` then. `make correct-data` stays strict.
 * A new address gets its position from Nominatim, before our audit (`make geocode-audit`). An address with no result has no marker.
-* The upload is refused when a column is not there, when it has less than 90 % of the rows or of the organisations of the last accepted file, a value of `event` or `filterCategory` that the site does not know, a row without a year or a `uniqueName`, a year that is not possible, or more than 300 new addresses. The field of the CMS makes all these checks but the last one before the save. The workflow makes them again, and it also applies our corrections and checks the links between entries.
-* The rules are in one file, `scripts/lib/dataset-table.js`. The scripts load it, and the CMS page loads the same file (`src/pages/admin/dataset-table.js.js` serves it).
-* The field is `public/admin/dataset-field.js`. It reads the workbook with [officeparser](https://github.com/harshankur/officeParser) 6.1.1 (the reader of io-bio), which the page loads from a CDN when a person chooses a file, with an integrity check. If the reader does not load, the field says so and the file can be saved: the workflow checks it. The workflow reads the workbook with `in2csv`, as `make clean-data` does.
-* A reason of a refusal gives the row numbers of the sheet and, for `event` and `filterCategory`, the possible values. The same sentences show in the field (before the save) and in the summary of the workflow run (after its check).
-* A limit of the reader in the browser: it reads a workbook that Excel or LibreOffice saved correctly. In a workbook that a script wrote with text in the cells themselves ("inline strings"), it drops a cell whose text starts or ends with a space, and it gives `&amp;` for `&`. Such a file can be refused by mistake. Open it in Excel and save it again. The workflow (`in2csv`) reads both forms correctly.
-* The workbook is in the repository, with all that it contains (other sheets, comments, the names in the document properties).
-* The entry **Dataset** has a button that downloads the workbook that was saved last, with the name that the file had. It shows after the first save. This is the file of the last save, also when the workflow refused it.
-* `make process-upload` runs the same steps on the local files, without the position service. It needs `docs/data/upload/dataset.xlsx`.
-* To check a file without a publication: run the workflow by hand ("Run workflow") with the switch off.
+* Two uploads in a short time are safe. The second run waits for the first one, and it starts from the newest state of `main`.
+* The entry **Dataset** has a button that downloads the workbook of the last save, with the name that the file had. The button shows after the first save. The file is the one of the last save, also when the workflow refused it.
+* The workbook is in the repository, with all that it contains: other sheets, comments, and the names in the document properties.
+* `make process-upload` runs the script on the local files, without the position service. It needs `docs/data/upload/dataset.xlsx`.
+* To check a workbook without a publication, run the workflow by hand ("Run workflow") with the switch off. Only a run on `main` can publish.
+
+How the upload is made:
+
+* The rules are in one file, `scripts/lib/dataset-table.js`. The scripts load it. The CMS page loads the same file: `src/pages/admin/dataset-table.js.js` serves it.
+* The field is `public/admin/dataset-field.js`. It reads the workbook with [officeparser](https://github.com/harshankur/officeParser) 6.1.1, the reader of io-bio.
+* The page loads the reader from a CDN when a person chooses a file, with an integrity check. If the reader does not load, the field says so. The person can then save the file, and the workflow checks it.
+* The workflow reads the workbook with `in2csv --no-inference`, as `make clean-data` does. With this option each cell stays the text of the sheet. Without it, `in2csv` writes `False` for a column that has only the placeholder `no`.
+* The reader in the browser has a limit. It reads a workbook correctly when Excel or LibreOffice saved it. A script can write a workbook with the text in the cells themselves ("inline strings"). In such a file, the reader drops a cell whose text starts or ends with a space, and it gives `&amp;` for `&`. The field can then refuse a correct file. The cure: open the file in Excel and save it again. `in2csv` reads the two forms correctly.
 
 How it is made:
 

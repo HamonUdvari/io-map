@@ -22,7 +22,7 @@ data: clean-data geocode
 # reads as archive members.
 clean-data:
 	@test -f "$(XLSX)" || { echo "XLSX not found: '$(XLSX)' (pass XLSX=path/to/dataset.xlsx)"; exit 1; }
-	in2csv --sheet "$(SHEET)" "$(XLSX)" | node scripts/clean-data.js > $(SOURCE_CSV).tmp
+	in2csv --no-inference --sheet "$(SHEET)" "$(XLSX)" | node scripts/clean-data.js > $(SOURCE_CSV).tmp
 	mv $(SOURCE_CSV).tmp $(SOURCE_CSV)
 	node scripts/correct-data.js
 
