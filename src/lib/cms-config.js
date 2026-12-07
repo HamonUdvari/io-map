@@ -17,6 +17,11 @@ import { SITE_IMAGES_FOLDER } from "./site-images.js";
 /** @typedef {import("./settings-schema.js").SettingField} SettingField */
 
 const REPOSITORY = "HamonUdvari/io-map";
+// The sign-in service of the CMS: a Worker in a Cloudflare account, deployed
+// from the folder sign-in-service/. The address is not a secret: the CMS page
+// asks it for each sign-in.
+const SIGN_IN_SERVICE =
+  "https://sveltia-cms-additions.tibor-udvari-772.workers.dev";
 const UPLOAD_FOLDER = "docs/data/upload";
 
 // The entries of the CMS: one for each data file (the `file` of a group).
@@ -102,9 +107,12 @@ export function cmsConfig({ siteUrl, dataset }) {
       name: "github",
       repo: REPOSITORY,
       branch: "main",
-      // Sign-in with a personal access token of GitHub. The site is on GitHub
-      // Pages and has no server for the other sign-in.
-      auth_methods: ["token"],
+      // Sign-in with a user name and a password of the sign-in service
+      // (Sveltia CMS Additions, see the README). An editor needs no GitHub
+      // account: the service gives the browser a key for this repository,
+      // for one hour.
+      auth_type: "additions",
+      base_url: SIGN_IN_SERVICE,
       // the form of the commit messages of the project (Conventional Commits)
       commit_messages: {
         create: "chore(content): create {{slug}}",

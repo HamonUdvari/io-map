@@ -37,10 +37,12 @@ The team changes the parameters and the words of the site in [Sveltia CMS](https
 
 Sign-in on the live site:
 
-1. You need a GitHub account with write access to this repository.
-2. Open the CMS and select **Sign In Using Access Token**. The dialog has a link to GitHub that makes a token with the correct permissions.
-3. For a fine-grained token: give it access to this repository only, with the permission **Contents: Read and write**.
-4. Paste the token. The browser keeps it. Do not send a token to another person.
+1. An editor needs a user name and a password for the CMS. A GitHub account is not necessary.
+2. An admin of the CMS adds a person: **Administration → Users → Add User**, with the role "Editor". The CMS shows a temporary password one time.
+3. The admin gives the user name and the temporary password to the person, through a safe channel.
+4. The person signs in and chooses their own password. Use a long random password from a password manager: the sign-in has no second factor.
+5. Each save shows the name of the person as the author of the commit.
+6. To remove a person, select **Disable User** first, then **Delete User**.
 
 Local use, with no sign-in and no commit:
 
@@ -132,6 +134,18 @@ How the upload is made:
 * The page loads the reader from a CDN when a person chooses a file, with an integrity check. If the reader does not load, the field says so. The person can then save the file, and the workflow checks it.
 * The workflow reads the workbook with `in2csv --no-inference`, as `make clean-data` does. With this option each cell stays the text of the sheet. Without it, `in2csv` writes `False` for a column that has only the placeholder `no`.
 * The reader in the browser has a limit. It reads a workbook correctly when Excel or LibreOffice saved it. A script can write a workbook with the text in the cells themselves ("inline strings"). In such a file, the reader drops a cell whose text starts or ends with a space, and it gives `&amp;` for `&`. The field can then refuse a correct file. The cure: open the file in Excel and save it again. `in2csv` reads the two forms correctly.
+
+Sign-in service:
+
+* The sign-in is a small service, [Sveltia CMS Additions](https://sveltiacms.app/docs/additions). It runs as a Worker in a Cloudflare account. The folder `sign-in-service/` deploys it, and its README has the steps for an update.
+* After a sign-in, the service gives the browser a key of the GitHub App `sveltia-cms-io-map`. The key can change the content of this repository only, and it is valid for one hour.
+* The App cannot change the settings of the repository or the workflow files.
+* The admin secret of the service opens its setup page (**Use Admin Secret** on the sign-in page). It is in the password manager of the site team, and in no file.
+* A ruleset protects `main` from force pushes and deletion. Keep it: the key of an editor can write to each branch.
+* The service accepts requests from `hamonudvari.github.io` and from `localhost` only (**Administration → Domains**).
+* All sites on `hamonudvari.github.io` share the storage of the browser. A script on another site of this address can read the key of an editor who is signed in. So publish no second site with other people on this address, or move the CMS to its own domain. A code audit of the service (7 Dec 2026) gave this rule.
+* On the dev server the sign-in form works too. A save there goes to `main` and is a publication. For a test with no publication, use **Work with Local Repository**.
+* The way back to the sign-in with a GitHub token: in `src/lib/cms-config.js`, replace the lines `auth_type` and `base_url` with `auth_methods: ["token"]`.
 
 How it is made:
 
