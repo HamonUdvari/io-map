@@ -45,7 +45,7 @@
   --color-io-pr-500: #fdc086; /* Permanent Representations */
   --color-io-ngo-500: #7fc97f; /* Non-governmental Organisations */
   --color-io-io-500: #beaed4; /* International Organisations */
-  --color-io-special-500: #f0027f; /* the Graduate Institute and its predecessors */
+  --color-io-special-500: #f99090; /* the Graduate Institute and its predecessors */
 
   /* The look of a map marker (.marker): five settings of the group
      "markerStyle", written by each page in the same way. Their names:
