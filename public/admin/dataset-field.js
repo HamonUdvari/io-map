@@ -131,11 +131,29 @@ async function checkFile(file, previous) {
     "It is not an Excel workbook (.xlsx). In Excel, save the file as “Excel Workbook (.xlsx)”, and choose it again.",
   );
   if (!file.name.toLowerCase().endsWith(".xlsx")) return notWorkbook;
-  let sheets;
+  const again = "Correct the workbook in Excel, and choose it again.";
   try {
-    sheets = await readSheets(file);
+    const sheets = await readSheets(file);
+    const { sheet, problem } = sheetChoice(sheets.map(({ name }) => name));
+    if (problem) return refused(again, [problem]);
+    const result = checkTable(
+      tableOf(sheets.find(({ name }) => name === sheet).node),
+      {
+        previous,
+        thisYear: new Date().getFullYear(),
+      },
+    );
+    if (result.problems.length > 0) return refused(again, result.problems);
+    return {
+      step: "accepted",
+      problems: [],
+      figures: result,
+      text: `It has ${figures(result)}. Select Save to send it. ${AFTER_SAVE}`,
+    };
   } catch (error) {
     if (error instanceof NotWorkbook) return notWorkbook;
+    // The reader did not load, or the reader or the check stopped on this
+    // file: not a defect that the person can correct.
     console.error(error);
     return {
       step: "unread",
@@ -143,23 +161,6 @@ async function checkFile(file, previous) {
       text: `The browser could not read it (${error.message}). You can save it. ${AFTER_SAVE}`,
     };
   }
-  const again = "Correct the workbook in Excel, and choose it again.";
-  const { sheet, problem } = sheetChoice(sheets.map(({ name }) => name));
-  if (problem) return refused(again, [problem]);
-  const result = checkTable(
-    tableOf(sheets.find(({ name }) => name === sheet).node),
-    {
-      previous,
-      thisYear: new Date().getFullYear(),
-    },
-  );
-  if (result.problems.length > 0) return refused(again, result.problems);
-  return {
-    step: "accepted",
-    problems: [],
-    figures: result,
-    text: `It has ${figures(result)}. Select Save to send it. ${AFTER_SAVE}`,
-  };
 }
 
 /**
@@ -303,6 +304,14 @@ function DatasetControl({
                 "The chosen file has defects: see the list in the field.",
             },
           };
+    });
+    // An error in the steps above must not leave the field at "Reading …".
+    check.current = check.current.catch((error) => {
+      console.error(error);
+      const text = `The field stopped on this file (${error.message}). Tell the site team.`;
+      if (chosen.current === file)
+        setState({ step: "refused", text, problems: [] });
+      return { error: { message: text } };
     });
   };
 
