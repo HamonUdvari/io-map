@@ -22,7 +22,7 @@ data: clean-data geocode
 # reads as archive members.
 clean-data:
 	@test -f "$(XLSX)" || { echo "XLSX not found: '$(XLSX)' (pass XLSX=path/to/dataset.xlsx)"; exit 1; }
-	in2csv --sheet "$(SHEET)" "$(XLSX)" | node scripts/clean-data.js > $(SOURCE_CSV).tmp
+	in2csv --no-inference --sheet "$(SHEET)" "$(XLSX)" | node scripts/clean-data.js > $(SOURCE_CSV).tmp
 	mv $(SOURCE_CSV).tmp $(SOURCE_CSV)
 	node scripts/correct-data.js
 
@@ -35,6 +35,13 @@ correct-data:
 # What the corrections change, as a plain diff (git diff exits 1 when the files differ)
 data-diff:
 	-git --no-pager diff --no-index --word-diff $(SOURCE_CSV) $(DATA_CSV)
+
+# What the workflow does with an upload of the partners (issue #77), here
+# without the position service: read the sheet of the workbook
+# docs/data/upload/dataset.xlsx, clean, correct (a rule that does not apply is
+# skipped), check. It prints what happened.
+process-upload:
+	node scripts/process-upload.js --no-positions
 
 # Incremental, 1 request/s against Nominatim; cached addresses are skipped
 geocode:
@@ -84,4 +91,4 @@ print-export:
 print-composite:
 	node scripts/export-print.js --composite-only --out "$(PRINT_OUT)"
 
-.PHONY: dl-maps data clean-data correct-data data-diff geocode geocode-retry geocode-audit zeitreise-editions swisstopo-layers print-export print-composite
+.PHONY: dl-maps data clean-data correct-data process-upload data-diff geocode geocode-retry geocode-audit zeitreise-editions swisstopo-layers print-export print-composite

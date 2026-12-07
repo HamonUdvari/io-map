@@ -2,6 +2,7 @@ import { useId } from "preact/hooks";
 import clsx from "clsx";
 import Tabs from "./Tabs";
 import TextFilter from "./TextFilter";
+import { t } from "../lib/i18n.js";
 
 /** what the list shows: the organisations in the map view, or the pinned ones */
 export type ListTab = "in-view" | "pinned";
@@ -14,7 +15,7 @@ export type ListTab = "in-view" | "pinned";
 // Pure presentational: values in, events out. The island that renders it
 // binds the signals.
 export default function ListControls({
-  heading = "Showing",
+  heading = t("showing"),
   query,
   onQuery,
   tab,
@@ -46,8 +47,8 @@ export default function ListControls({
       <Tabs<ListTab>
         legend={heading}
         options={[
-          { value: "in-view", label: "In view" },
-          { value: "pinned", label: `Pinned (${pinnedCount})` },
+          { value: "in-view", label: t("inView") },
+          { value: "pinned", label: t("pinned", { count: pinnedCount }) },
         ]}
         value={tab}
         onChange={onTab}

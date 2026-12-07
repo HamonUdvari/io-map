@@ -3,13 +3,18 @@
 // address has ?tune, and the page loads this file (and the library lil-gui)
 // only then.
 // The address bar always holds the current values, so a link to a set of
-// values can be sent. A value that is good becomes the saved value: in
-// src/data/map-settings.json, or in src/styles/global.css for a setting with
-// `cssVar`.
+// values can be sent. A value that is good becomes the saved value: in the
+// CMS, or directly in its data file (src/data/map-settings.json for a number,
+// a switch or a colour, src/data/text.en.json for words).
 import GUI from "lil-gui";
 import { batch } from "@preact/signals";
 import { SETTINGS_GROUPS, SETTINGS_SCHEMA } from "./settings-schema.js";
 import { getSetting, resetSetting, setSetting } from "./settings.js";
+
+// the settings of the groups that the panel shows
+const PANEL_FIELDS = SETTINGS_SCHEMA.filter(
+  (f) => SETTINGS_GROUPS.find((g) => g.group === f.group)?.panel !== false,
+);
 
 export function openTuningPanel() {
   const gui = new GUI({ title: "Map tuning", width: 340 });
@@ -19,14 +24,15 @@ export function openTuningPanel() {
 
   // lil-gui edits the properties of an object: one property for each setting
   const values = Object.fromEntries(
-    SETTINGS_SCHEMA.map((f) => [f.key, getSetting(f)]),
+    PANEL_FIELDS.map((f) => [f.key, getSetting(f)]),
   );
-  const fields = new Map(SETTINGS_SCHEMA.map((f) => [f.key, f]));
+  const fields = new Map(PANEL_FIELDS.map((f) => [f.key, f]));
 
-  for (const { group, label, open } of SETTINGS_GROUPS) {
+  for (const { group, label, open, panel } of SETTINGS_GROUPS) {
+    if (panel === false) continue; // the many interface texts: see the list
     const folder = gui.addFolder(label);
     if (!open) folder.close();
-    for (const f of SETTINGS_SCHEMA.filter((f) => f.group === group)) {
+    for (const f of PANEL_FIELDS.filter((f) => f.group === group)) {
       const control =
         f.type === "color"
           ? folder.addColor(values, f.key)
@@ -41,7 +47,7 @@ export function openTuningPanel() {
   // the address of the page with the current values, or without values
   const link = (withValues = true) => {
     const url = new URL(location.href);
-    for (const f of SETTINGS_SCHEMA)
+    for (const f of PANEL_FIELDS)
       if (withValues) url.searchParams.set(f.key, String(values[f.key]));
       else url.searchParams.delete(f.key);
     return url;
@@ -89,8 +95,8 @@ export function openTuningPanel() {
     },
     saved() {
       // one batch: the code that reads the settings runs again once
-      batch(() => SETTINGS_SCHEMA.forEach(resetSetting));
-      for (const f of SETTINGS_SCHEMA) values[f.key] = getSetting(f);
+      batch(() => PANEL_FIELDS.forEach(resetSetting));
+      for (const f of PANEL_FIELDS) values[f.key] = getSetting(f);
       for (const c of gui.controllersRecursive()) c.updateDisplay();
       showInAddress(false);
     },

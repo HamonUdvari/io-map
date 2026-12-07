@@ -22,6 +22,130 @@ npm run build     # site + notebooks in dist/ (notebooks under dist/notebooks/)
 
 Pushes to `main` deploy `dist/` to GitHub Pages via `.github/workflows/deploy.yml`: the site at `/io-map/`, the notebooks at `/io-map/notebooks/`.
 
+## Content editor (CMS)
+
+The team changes the parameters and the words of the site in [Sveltia CMS](https://sveltiacms.app/), without a change of the code (issue #53).
+
+* Address: <https://hamonudvari.github.io/io-map/admin/>. On the dev server: <http://localhost:4321/io-map/admin/index.html> (with `index.html`).
+* The CMS has four entries. An editor cannot add or delete an entry, and cannot add a page.
+  * **About** (`src/content/about/en.md` and `fr.md`): the About text, one free text for each language. The editor has bold, italic, links, headings of three levels, two kinds of lists and line breaks (Shift+Enter).
+  * **Map parameters** (`src/data/map-settings.json`): clusters and dots, marker style, category colours, nearest organisations, basemap.
+  * **Texts** (`src/data/text.en.json` and `src/data/text.fr.json`): the label and the short name of each category, the texts of the interface, the sentences of the information box and the names of the regions. The CMS shows English and French side by side.
+  * **Dataset** (`docs/data/dataset-upload.json`): the upload of the Excel workbook with the data. See "Dataset upload" below.
+* **A save is a publication.** The CMS commits to `main`, and each commit to `main` starts the deploy. The change is online after about 5 minutes.
+* The CMS refuses a value that is not possible: a number out of its range, an empty label, a text with a placeholder that it does not have. The build checks the same rules (`src/lib/settings-saved.js`, `src/lib/sentences.js`). If a wrong value comes in by hand, the build stops and the site that is online stays as it is.
+
+Sign-in on the live site:
+
+1. You need a GitHub account with write access to this repository.
+2. Open the CMS and select **Sign In Using Access Token**. The dialog has a link to GitHub that makes a token with the correct permissions.
+3. For a fine-grained token: give it access to this repository only, with the permission **Contents: Read and write**.
+4. Paste the token. The browser keeps it. Do not send a token to another person.
+
+Local use, with no sign-in and no commit:
+
+1. Use a Chromium browser. In Brave, enable `brave://flags/#file-system-access-api` once and start the browser again.
+2. Run `npm run dev` and open <http://localhost:4321/io-map/admin/index.html>.
+3. Select **Work with Local Repository** and choose the folder of this repository.
+4. A save changes the data file on the disk, and the dev server shows the result.
+5. The CMS keeps its own copy of each file while its page is open. After a change of a file outside the CMS (an editor, `git checkout`), reload the CMS page before the next save.
+6. In this mode the toolbar has **Administration** with a configuration editor. Do not use it: the configuration is made from the list of the settings (see below).
+
+Two languages (issue #76):
+
+* `/io-map/` is English and `/io-map/fr/` is French; the same for `about/`. One page file makes both (`src/pages/[...lang]/`). The print page is English only.
+* Each page says its language in `<html lang>`. The code reads it in `src/lib/locale.js`, and `t("key")` from `src/lib/i18n.js` gives a text in that language.
+* English is the default language: its text file must be complete. A French text that is missing or empty shows in English.
+* The French page shows `nameFR` and `notesFR` of the dataset where a row has them, and the English value where it does not (`nameOf`, `noteOf` in `src/lib/orgs.js`). The column `description` has no French version.
+* The language link keeps the year, the filters, the selection and the pins (`src/lib/state.js`).
+* In the Storybook, the toolbar has a language switch.
+
+Site information (issue #89): what the browser tab, search engines and shared links show.
+
+* **Texts:** the entry **Texts**, group "Site information": the title of the site, the description of the site and of the About page (160 characters at most), in both languages.
+* **Search engines:** the entry **Map parameters**, group "Site", has one switch. Off: each page asks search engines not to list it.
+* **Images:** in **Assets**, the folder "Site images" (`public/meta/`). Each file has a fixed name and size. To change one, select it, open the menu with the three dots, and use **Replace** with a file of the same size (the panel at the right shows the size of the file that is there):
+
+  | File | Size | Use |
+  |---|---|---|
+  | `favicon.ico` | 32 × 32 | Browser tab |
+  | `apple-touch-icon.png` | 180 × 180 | Home screen of an iPhone or iPad |
+  | `icon-192.png` | 192 × 192 | Home screen of an Android phone |
+  | `icon-512.png` | 512 × 512 | The same, large |
+  | `share-image.png` | 1200 × 630 | Preview of a shared link |
+
+* The files in the repository are black placeholders until the real images are there.
+* `src/components/Head.astro` writes all of it into each page. `src/lib/site-images.js` has the list of the images; the build stops if a file is missing, and warns if a file has another size. `src/pages/site.webmanifest.js` makes the web manifest.
+
+The About text (issue #80):
+
+* The text is Markdown with no front matter. Each heading of the first level (`##`) starts a numbered section; `###` and `####` are the levels below it.
+* `src/lib/rehype-about-sections.js` gives the Markdown the section markup that the stylesheet needs (the rules `.about*`). It stops the build on an element that the page cannot show, for example a picture or a table.
+* The French text is a first draft. The partners correct it in the CMS.
+
+Dataset upload (issue #77):
+
+1. In the CMS, open the entry **Dataset** and choose the Excel workbook (`.xlsx`) with the full dataset.
+2. The field reads the workbook in the browser and checks its table. A file with a defect cannot be saved: the field lists the defects.
+3. Select **Save**. The CMS saves the workbook as `docs/data/upload/dataset.xlsx`, whatever its name was.
+4. The workflow `.github/workflows/dataset.yml` runs `scripts/process-upload.js`. The script reads the sheet, cleans it, applies our corrections, gets positions for new addresses and makes the checks. Then the workflow builds the site.
+5. If all steps pass, the workflow commits the result and starts the deploy.
+6. If a step fails, the data stays as it is, and the run of the workflow is red.
+
+The sheet with the data has the name `ALL`. A workbook with one sheet can have another name for it.
+
+Where a person sees the result:
+
+* Before the save: in the field. A reason gives the row numbers of the sheet and, for `event` and `filterCategory`, the possible values.
+* After the save: in the summary of the run (GitHub, tab **Actions**, workflow "Dataset upload"). The CMS does not show this result. The data changes rarely, and the site team looks at a refusal.
+
+The field refuses a file before the save for these defects:
+
+* A column name is not in row 1 of the sheet.
+* A value of `event` or `filterCategory` is not in the list of the site.
+* A row has no year or no `uniqueName`.
+* A year is not possible.
+* The sheet has less than 90 % of the rows or of the organisations of the data of the site.
+
+The workflow makes the same checks again. It also refuses a file for these defects:
+
+* One of our corrections stops.
+* A link between two entries has a defect (the events `succeeds`, `splitFrom`, `mergedFrom`, `absorbed`).
+* The file has more than 300 new addresses.
+* The position service does not answer for a new address.
+* The site does not build.
+
+To know:
+
+* The workflow skips a correction rule that does not apply to the new file, and lists it in the summary of the run. Delete the rule from `docs/data/corrections.csv` then. `make correct-data` stays strict.
+* A new address gets its position from Nominatim, before our audit (`make geocode-audit`). An address with no result has no marker.
+* Two uploads in a short time are safe. The second run waits for the first one, and it starts from the newest state of `main`.
+* The entry **Dataset** has a button that downloads the workbook of the last save, with the name that the file had. The button shows after the first save. The file is the one of the last save, also when the workflow refused it.
+* The workbook is in the repository, with all that it contains: other sheets, comments, and the names in the document properties.
+* `make process-upload` runs the script on the local files, without the position service. It needs `docs/data/upload/dataset.xlsx`.
+* To check a workbook without a publication, run the workflow by hand ("Run workflow") with the switch off. Only a run on `main` can publish.
+
+How the upload is made:
+
+* The rules are in one file, `scripts/lib/dataset-table.js`. The scripts load it. The CMS page loads the same file: `src/pages/admin/dataset-table.js.js` serves it.
+* The field is `public/admin/dataset-field.js`. It reads the workbook with [officeparser](https://github.com/harshankur/officeParser) 6.1.1, the reader of io-bio.
+* The page loads the reader from a CDN when a person chooses a file, with an integrity check. If the reader does not load, the field says so. The person can then save the file, and the workflow checks it.
+* The workflow reads the workbook with `in2csv --no-inference`, as `make clean-data` does. With this option each cell stays the text of the sheet. Without it, `in2csv` writes `False` for a column that has only the placeholder `no`.
+* The reader in the browser has a limit. It reads a workbook correctly when Excel or LibreOffice saved it. A script can write a workbook with the text in the cells themselves ("inline strings"). In such a file, the reader drops a cell whose text starts or ends with a space, and it gives `&amp;` for `&`. The field can then refuse a correct file. The cure: open the file in Excel and save it again. `in2csv` reads the two forms correctly.
+
+How it is made:
+
+* `src/lib/settings-schema.js` is the one list of the settings. It gives the fields of the CMS (`src/lib/cms-config.js`), the tuning panel (`?tune`) and the check of the saved values.
+* To add a setting: add it to the list, and add its value to the data file of its group (for a text: to the file of each language). The CMS shows it after the next build.
+* To add a text of the interface: add a line to `UI_FIELDS` in the list, add the words to the two text files, and use `t("key")` in the component.
+* `public/admin/index.html` is a static page that loads the CMS from a CDN. `src/pages/admin/config.json.js` gives it the configuration.
+* The version of the CMS is fixed (5.6.6), and the page has an integrity value for the file. The browser does not run a file that is different. The reasons: the page holds a token with write access, and the dataset field uses functions of this version.
+* To take a new version of the CMS:
+  1. Change the version number in the address of the script in `public/admin/index.html`.
+  2. Calculate the new integrity value: `curl -sL <address of the script> | openssl dgst -sha384 -binary | openssl base64 -A`. Put it after `sha384-`.
+  3. Test the four entries locally, and the entry **Dataset** with a workbook, before the merge.
+* The category colours and the look of a marker are CSS custom properties. Each page writes them from the data file (`src/components/Head.astro`, `src/lib/settings-css.js`). The stylesheet keeps only their names.
+
 ## Notebooks
 
 The map experiments live in `docs/` as [Observable Notebooks 2.0](https://observablehq.com/notebook-kit/) (migrated from Observable v1 notebooks). Built with [Notebook Kit](https://observablehq.com/notebook-kit/kit).
@@ -61,7 +185,7 @@ make geocode-audit                          # cross-check against the swisstopo 
 * A rule that matches no row stops the step: delete the rule when the partners have corrected the case in their sheet.
 * A link between two entries (a succession, a split, a merger) is an event on the entry that follows: `event` is `succeeds`, `splitFrom` or `mergedFrom`, and the column `eventDetail` holds the `uniqueName` of one entry before it. A merger of two is two rows. A fourth event, `absorbed`, is for an entry that takes in another one and goes on under its own identifier. Until the sheet has these rows, the rules with the action `addEvent` add them.
 * `docs/data/relations-check.csv` lists each link with the years of its two entries and the result of a test, for the partners.
-* The sentences of the information box (the titles of the timeline events and the status) are templates in `src/data/map-settings.json`, group `sentences`. A placeholder that a sentence does not have stops the build.
+* The sentences of the information box (the titles of the timeline events and the status) are templates in `src/data/text.en.json` and `src/data/text.fr.json`, group `sentences`. The team changes them in the CMS (see "Content editor"). A placeholder that a sentence does not have stops the build.
 * Unresolved addresses land in `geocode-misses.csv`.
 * To correct a wrong pin, add a line to `docs/data/geocode-overrides.csv` (`addressOSM,lat,lon,note`). The site applies it on top of the cache. Do not edit the cache by hand.
 * `node scripts/geocode-audit.js --apply` writes the register position into the cache where Nominatim found only the street.

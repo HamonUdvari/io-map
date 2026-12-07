@@ -3,6 +3,12 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # An upload of the dataset in the CMS changes only the workbook in this
+    # folder and the file of the entry "Dataset". The workflow dataset.yml
+    # processes it and then starts this deploy itself.
+    paths-ignore:
+      - "docs/data/upload/**"
+      - "docs/data/dataset-upload.json"
   workflow_dispatch:
 
 permissions:

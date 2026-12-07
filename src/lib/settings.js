@@ -3,15 +3,19 @@
 // A value in the address of the page (?clusterRadius=60&colorPr=%23ff0000)
 // replaces the saved one when the page loads. The tuning panel (?tune,
 // src/lib/tuning-panel.js) changes values while the page is open.
-import { signal } from "@preact/signals";
-import saved from "../data/map-settings.json";
-import { SETTINGS_SCHEMA } from "./settings-schema.js";
+import { batch, signal } from "@preact/signals";
+import { locale, asLocale } from "./locale.js";
+import { savedFor } from "./settings-saved.js";
+import { SETTINGS_GROUPS, SETTINGS_SCHEMA } from "./settings-schema.js";
 
 /** @typedef {import("./settings-schema.js").SettingField} SettingField */
 
-// The values that are not in CSS, by group. Read them at the moment of use
+// The values, by group. Read them at the moment of use
 // (SETTINGS.markers.clusterRadius), not once at the start: they can change.
-export const SETTINGS = structuredClone(saved);
+// A setting with `cssVar` is different: its live value is the CSS custom
+// property of the page (getSetting), and the value here stays the saved one.
+// The words (labels, sentences) are those of the language of the page.
+export const SETTINGS = structuredClone(savedFor(locale.value));
 // the same object, for the access by the group and the key of a field
 /** @type {Record<string, Record<string, any>>} */
 const byGroup = SETTINGS;
@@ -68,10 +72,29 @@ export function resetSetting(field) {
     document.documentElement.style.removeProperty(field.cssVar);
     return;
   }
-  /** @type {Record<string, Record<string, any>>} */
-  const savedByGroup = saved;
-  byGroup[field.group][field.key] = savedByGroup[field.group][field.key];
+  byGroup[field.group][field.key] = savedFor(locale.value)[field.group][
+    field.key
+  ];
   settingsVersion.value += 1;
+}
+
+/**
+ * Change the language while the page is open: the words become the saved
+ * ones of that language. The site does not use this (the other language is
+ * another page); the Storybook has a language switch.
+ * @param {string} language
+ */
+export function setLocale(language) {
+  batch(() => {
+    // peek(): the caller can be a render, and it must not subscribe to the
+    // values that this function changes
+    const next = asLocale(language);
+    locale.value = next;
+    const saved = savedFor(next);
+    for (const { group, file } of SETTINGS_GROUPS)
+      if (file === "text") byGroup[group] = structuredClone(saved[group]);
+    settingsVersion.value = settingsVersion.peek() + 1;
+  });
 }
 
 /**
@@ -89,8 +112,10 @@ export function parseSetting(field, text) {
   }
   if (field.type === "color")
     return /^#[0-9a-f]{6}$/i.test(text) ? text : undefined;
-  // a sentence: any text that is not empty
-  if (field.type === "text") return text.trim() === "" ? undefined : text;
+  // a label or a sentence: any text; an empty one only where the field
+  // permits it
+  if (field.type === "text")
+    return text.trim() === "" && !field.optional ? undefined : text;
   if (text === "" || !isFinite(+text)) return undefined;
   const value = field.valueType === "int" ? Math.round(+text) : +text;
   return Math.min(
@@ -99,10 +124,15 @@ export function parseSetting(field, text) {
   );
 }
 
-// the values in the address of the page
+// The values in the address of the page. Only for the groups of the tuning
+// panel: the texts of the interface have short keys ("year", "close"), and a
+// page can use such a word for a parameter of its own (/print/?year=1927).
 if (typeof location !== "undefined") {
   const params = new URLSearchParams(location.search);
-  for (const field of SETTINGS_SCHEMA) {
+  const inPanel = new Set(
+    SETTINGS_GROUPS.filter((g) => g.panel !== false).map((g) => g.group),
+  );
+  for (const field of SETTINGS_SCHEMA.filter((f) => inPanel.has(f.group))) {
     const text = params.get(field.key);
     if (text == null) continue;
     const value = parseSetting(field, text);

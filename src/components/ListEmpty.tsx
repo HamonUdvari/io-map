@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import Aside from "./Aside";
 import Button from "./Button";
-import { ZOOM_TO_RESULTS } from "./ZoomButtons";
+import { t } from "../lib/i18n.js";
 
 /**
  * Why a list has no rows:
@@ -11,22 +11,15 @@ import { ZOOM_TO_RESULTS } from "./ZoomButtons";
  */
 export type ListEmptyKind = "in-view" | "pinned" | "pinned-filtered";
 
-const CLEAR_FILTERS = "Clear all filters";
-
-// The texts of the notes: change them here. A note names the buttons that
-// follow it, in the words of their labels.
+// The texts of the notes, as the keys of the settings (the group "list" in
+// src/data/text.en.json: the team changes the words in the CMS). A note names
+// the buttons that follow it, in the words of their labels.
 const NOTES: Record<ListEmptyKind, { title: string; text: string }> = {
-  "in-view": {
-    title: "No organisations in view",
-    text: "Nothing in this part of the map matches the filters. Zoom to results to bring all that match into view, or clear all filters.",
-  },
-  pinned: {
-    title: "No pinned organisations",
-    text: "A pin keeps an organisation on the map and in this list, also when a filter hides it. To pin one, open it and press the pin button.",
-  },
+  "in-view": { title: "emptyViewTitle", text: "emptyViewText" },
+  pinned: { title: "emptyPinsTitle", text: "emptyPinsText" },
   "pinned-filtered": {
-    title: "No pinned organisations match",
-    text: "The name filter hides all the organisations that you pinned. Clear all filters to see them.",
+    title: "emptyPinsMatchTitle",
+    text: "emptyPinsMatchText",
   },
 };
 
@@ -53,16 +46,16 @@ export default function ListEmpty({
   return (
     <div class={clsx("list-empty", className)}>
       <div class="list-empty-note" role="status">
-        {note != null && <Aside title={note.title}>{note.text}</Aside>}
+        {note != null && <Aside title={t(note.title)}>{t(note.text)}</Aside>}
       </div>
       {kind === "in-view" && (
         <Button type="button" class="button-outline" onClick={onZoomToResults}>
-          {ZOOM_TO_RESULTS}
+          {t("zoomToResults")}
         </Button>
       )}
       {(kind === "in-view" || kind === "pinned-filtered") && (
         <Button type="button" class="button-outline" onClick={onClearFilters}>
-          {CLEAR_FILTERS}
+          {t("clearFilters")}
         </Button>
       )}
     </div>

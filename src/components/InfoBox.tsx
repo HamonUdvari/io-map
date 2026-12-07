@@ -2,6 +2,7 @@ import { useEffect, useRef } from "preact/hooks";
 import clsx from "clsx";
 import TimelineEntry, { type TimelineEvent } from "./TimelineEntry";
 import Table, { type TableRow } from "./Table";
+import { t } from "../lib/i18n.js";
 
 export type OrgInfo = {
   /** stable identifier (uniqueName) */
@@ -130,9 +131,9 @@ export default function InfoBox({
       {/* the facts are name and value pairs: a description list, in two
           columns so that the values line up (global.css .infobox-meta) */}
       <dl class="infobox-meta">
-        <dt>Year</dt>
+        <dt>{t("factYear")}</dt>
         <dd>{status.year}</dd>
-        <dt>Status</dt>
+        <dt>{t("factStatus")}</dt>
         {/* data-status carries the kind for the styling: a status other
             than "present" is bold (global.css) */}
         <dd class="infobox-status" data-status={status.kind}>
@@ -150,7 +151,7 @@ export default function InfoBox({
             );
           })}
         </dd>
-        <dt>Category</dt>
+        <dt>{t("factCategory")}</dt>
         <dd>
           {info.category}
           {info.region != null && (
@@ -164,54 +165,56 @@ export default function InfoBox({
           <>
             <dt>
               {current(info.addressYear)
-                ? "Address"
-                : `Last known address (${info.addressYear})`}
+                ? t("factAddress")
+                : t("factLastAddress", { year: info.addressYear ?? "" })}
             </dt>
             <dd>{info.address}</dd>
           </>
         )}
         {known && info.building != null && (
           <>
-            <dt>Building</dt>
+            <dt>{t("factBuilding")}</dt>
             <dd>{info.building}</dd>
           </>
         )}
-        <dt>In the sources</dt>
+        <dt>{t("factSources")}</dt>
         <dd>{info.activity}</dd>
         {known && info.representative != null && (
           <>
             <dt>
               {current(info.representativeYear)
-                ? "Representative"
-                : `Last known representative (${info.representativeYear})`}
+                ? t("factRepresentative")
+                : t("factLastRepresentative", {
+                    year: info.representativeYear ?? "",
+                  })}
             </dt>
             <dd>{info.representative}</dd>
           </>
         )}
       </dl>
 
-      <h3 class="infobox-anchors-title">In this infobox:</h3>
-      <nav class="infobox-anchors" aria-label="In this infobox">
+      <h3 class="infobox-anchors-title">{t("anchorsTitle")}</h3>
+      <nav class="infobox-anchors" aria-label={t("anchorsLabel")}>
         {/* the chips stay in view while the box scrolls: this one goes back
             to the start of the box */}
-        <a href="#infobox-top">Top</a>
+        <a href="#infobox-top">{t("anchorTop")}</a>
         <a href="#infobox-timeline" onClick={onJump}>
-          Timeline
+          {t("anchorTimeline")}
         </a>
         {nearest.length > 0 && (
           <a href="#infobox-nearest" onClick={onJump}>
-            Nearest organisations
+            {t("anchorNearest")}
           </a>
         )}
         {url != null && (
           <a href={url} target="_blank" rel="noreferrer">
-            URL <span aria-hidden="true">↗</span>
+            {t("anchorUrl")} <span aria-hidden="true">↗</span>
           </a>
         )}
       </nav>
 
       <section class="infobox-section" id="infobox-timeline">
-        <h3>Timeline</h3>
+        <h3>{t("timelineTitle")}</h3>
         <ul class="timeline-entries" role="list">
           {groups.map((group) => (
             <TimelineEntry
@@ -231,7 +234,7 @@ export default function InfoBox({
           excluding everything) renders no section at all */}
       {nearest.length > 0 && (
         <section class="infobox-section infobox-nearest" id="infobox-nearest">
-          <h3>Nearest Organisations</h3>
+          <h3>{t("nearestTitle")}</h3>
           <Table
             items={nearest}
             onSelect={onSelectNearest}

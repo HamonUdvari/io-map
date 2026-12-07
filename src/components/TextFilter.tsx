@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { t } from "../lib/i18n.js";
 
 // Name filter (Figma "TextFilter"): a pill field with an outline, a funnel
 // icon and a text input. The icon is a funnel, not a magnifier: the field
@@ -10,7 +11,7 @@ import clsx from "clsx";
 export default function TextFilter({
   value,
   onInput,
-  placeholder = "Filtrer",
+  placeholder = t("textFilter"),
   class: className,
 }: {
   value: string;

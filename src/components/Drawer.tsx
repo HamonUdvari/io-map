@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from "preact/hooks";
 import { useSignal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import clsx from "clsx";
+import { t } from "../lib/i18n.js";
 
 export type DrawerState = "closed" | "half" | "open";
 
@@ -369,7 +370,7 @@ export default function Drawer({
           aria-expanded={state !== "closed"}
           aria-controls={contentId}
           aria-labelledby={titleId ?? slotId}
-          aria-label="Panel"
+          aria-label={t("panel")}
           onClick={() => set(state === "open" ? "closed" : "open")}
         />
         <div class="drawer-header-row">
@@ -384,7 +385,7 @@ export default function Drawer({
             <button
               type="button"
               class="drawer-close"
-              aria-label="Close"
+              aria-label={t("close")}
               onClick={onClose}
             >
               <svg

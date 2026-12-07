@@ -32,25 +32,29 @@
   --color-io-neutral-100: #ececec; /* missing from the Figma ramp */
   --color-io-neutral-500: #808080;
   --color-io-neutral-950: #101010;
-  /* Category colors (Figma: primary/secondary/tertiary, in this order) */
+  /* Category colours (Figma: primary/secondary/tertiary, special). The
+     colours are settings: the team changes them in the CMS (issue #53). The
+     values are in src/data/map-settings.json, group "colors", and each page
+     writes them as these custom properties (src/lib/settings-css.js): that
+     rule wins over the lines here.
+     The lines here give the names, so that the utilities exist
+     (bg-io-pr-500), and they are the colours for a browser without
+     color-mix() (before 2023): Tailwind writes the value of a line here as
+     the plain colour before each colour with an opacity. Keep them the same
+     as the first values of the settings. */
   --color-io-pr-500: #fdc086; /* Permanent Representations */
   --color-io-ngo-500: #7fc97f; /* Non-governmental Organisations */
   --color-io-io-500: #beaed4; /* International Organisations */
-  /* The fourth category (the Graduate Institute and its predecessors; Figma:
-     special). The first three colours are from the d3 scheme "Accent". This
-     one is a choice of the team (7 Dec 2026): a light red, in place of the
-     magenta of that scheme. The colours become parameters of the CMS
-     (issue #53). */
-  --color-io-special-500: #f99090;
+  --color-io-special-500: #f99090; /* the Graduate Institute and its predecessors */
 
-  /* The look of a map marker (.marker). Each value is a setting
-     (src/lib/settings-schema.js, group "markerStyle"): the tuning panel
-     changes it live. */
-  --marker-outline-width: 1px; /* the light line around each circle */
-  --marker-opacity: 100%; /* the fill of a category marker */
-  --marker-hover-opacity: 75%; /* the same, under the pointer */
-  --marker-selected-scale: 1.2; /* the selected marker; also the echo of a list row */
-  --marker-selected-ring-width: 2px; /* the dark ring of the selected marker */
+  /* The look of a map marker (.marker): five settings of the group
+     "markerStyle", written by each page in the same way. Their names:
+     --marker-outline-width (the light line around each circle),
+     --marker-opacity (the fill of a category marker),
+     --marker-hover-opacity (the same, under the pointer),
+     --marker-selected-scale (the selected marker; also the echo of a list row),
+     --marker-selected-ring-width (the dark ring of the selected marker).
+     The tuning panel (?tune) changes them live. */
   --marker-pinned-ring-width: 2px; /* the dark ring of a pinned organisation */
 
   /* The line of the information box: the border of the square chips ("In
@@ -1202,6 +1206,18 @@
       }
     }
 
+    /* Text before the first heading has a section without a heading: it has
+       no number, and on a wide screen its text is in the text column. */
+    .about-section:not(:has(> .about-heading)) {
+      @apply [counter-increment:none];
+
+      @variant desktop {
+        > .about-text {
+          @apply col-start-2;
+        }
+      }
+    }
+
     /* A heading with its number (Figma "Section/Heading"): the number, a
        space, the title. The heading of a section and a heading in the text
        have the same look; the number gives the level. */
@@ -1257,6 +1273,12 @@
         @apply underline [text-underline-position:from-font];
       }
 
+      /* A line break that an editor makes in the CMS (Shift+Enter) is a
+         plain line end in the Markdown file. Show it as a line break. */
+      p {
+        @apply whitespace-pre-line;
+      }
+
       /* A list: the sign of an item has its own column, so the lines of a
          long item start at one edge. A dash for a plain list, a letter for
          the list with an order. The second value of the dash gives it an
@@ -1268,7 +1290,13 @@
       }
 
       li {
-        @apply grid grid-cols-[1rem_1fr] gap-x-2 [counter-increment:item];
+        @apply grid grid-cols-[1rem_1fr] gap-x-2 gap-y-2 [counter-increment:item];
+
+        /* all that an item has is in the text column: a second paragraph
+           and a list inside the item, too */
+        > * {
+          @apply col-start-2;
+        }
 
         &::before {
           content: "\2013";
