@@ -33,6 +33,7 @@ The team changes the parameters and the words of the site in [Sveltia CMS](https
   * **Texts** (`src/data/text.en.json` and `src/data/text.fr.json`): the label and the short name of each category, the texts of the interface, the sentences of the information box and the names of the regions. The CMS shows English and French side by side.
   * **Dataset** (`docs/data/dataset-upload.json`): the upload of the Excel workbook with the data. See "Dataset upload" below.
 * **A save is a publication.** The CMS commits to `main`, and each commit to `main` starts the deploy. The change is online after about 5 minutes.
+* **The page "Publication"** (the last icon in the toolbar) shows the state: the site is online with the newest change, a publication is in progress, or it stopped. It also shows if the last workbook was accepted or refused. An editor does not have to look at GitHub.
 * The CMS refuses a value that is not possible: a number out of its range, an empty label, a text with a placeholder that it does not have. The build checks the same rules (`src/lib/settings-saved.js`, `src/lib/sentences.js`). If a wrong value comes in by hand, the build stops and the site that is online stays as it is.
 
 Sign-in on the live site:
@@ -99,7 +100,8 @@ The sheet with the data has the name `ALL`. A workbook with one sheet can have a
 Where a person sees the result:
 
 * Before the save: in the field. A reason gives the row numbers of the sheet and, for `event` and `filterCategory`, the possible values.
-* After the save: in the summary of the run (GitHub, tab **Actions**, workflow "Dataset upload"). The CMS does not show this result. The data changes rarely, and the site team looks at a refusal.
+* After the save: on the page **Publication** of the CMS. It says "in progress", "accepted" or "refused". For a refusal it has a link to the run of the workflow "Dataset upload" on GitHub: the summary of the run has the reasons.
+* GitHub sends no mail for a refusal. A save in the CMS is a push of the GitHub App of the sign-in service, not of a person.
 
 The field refuses a file before the save for these defects:
 
@@ -152,6 +154,8 @@ How it is made:
 * `src/lib/settings-schema.js` is the one list of the settings. It gives the fields of the CMS (`src/lib/cms-config.js`), the tuning panel (`?tune`) and the check of the saved values.
 * To add a setting: add it to the list, and add its value to the data file of its group (for a text: to the file of each language). The CMS shows it after the next build.
 * To add a text of the interface: add a line to `UI_FIELDS` in the list, add the words to the two text files, and use `t("key")` in the component.
+* The page "Publication" is `public/admin/publication-page.js`. It asks GitHub one time each 30 seconds while it shows, with the key of the person who is signed in. It reads the jobs of the two workflows by their names (`build`, `deploy`, `process`) and the publications of the environment `github-pages`. If a job gets another name, change the name in this file too.
+* The CMS has no function that gives the key to a page. The page takes it from the place where CMS 5.6.6 keeps it in the browser. After a change of the CMS version, open the page one time: if it says "Sign in again", the place moved.
 * `public/admin/index.html` is a static page that loads the CMS from a CDN. `src/pages/admin/config.json.js` gives it the configuration.
 * The version of the CMS is fixed (5.6.6), and the page has an integrity value for the file. The browser does not run a file that is different. The reasons: the page holds a token with write access, and the dataset field uses functions of this version.
 * To take a new version of the CMS:
