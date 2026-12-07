@@ -89,5 +89,7 @@ tags
 
 # Local working files (meeting notes, draft datasets) — kept out of the repo
 working/
-# the print images: large, made again with `make print-export`
+# the print images: large, made again with `make print-export`; and an
+# archive of the folder for a hand-over
 print-export/
+print-export*.zip
