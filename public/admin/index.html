@@ -10,8 +10,8 @@
     <link href="config.json" type="application/json" rel="cms-config-url" />
   </head>
   <body>
-    <!-- Sveltia CMS, the newest release of version 5. This page is a static
-         file, not an Astro page: the CMS documentation asks for that.
+    <!-- Sveltia CMS. This page is a static file, not an Astro page: the CMS
+         documentation asks for that.
          Local editing needs no sign-in: start the dev server, open
          http://localhost:4321/io-map/admin/index.html in a Chromium browser
          and choose "Work with Local Repository". See the README. -->
@@ -20,7 +20,16 @@
       // dataset (see below).
       window.CMS_MANUAL_INIT = true;
     </script>
-    <script src="https://unpkg.com/@sveltia/cms@^5/dist/sveltia-cms.js"></script>
+    <!-- The version of the CMS is fixed, and the browser checks the file
+         against the integrity value: this page holds a token with write
+         access, and the dataset field uses functions of this version.
+         A new version: change the number and the value together (see the
+         README, "Content editor (CMS)"). -->
+    <script
+      src="https://unpkg.com/@sveltia/cms@5.6.6/dist/sveltia-cms.js"
+      integrity="sha384-DUzu20DCsx7J6PTKYUlaAa9scFBbp1BRjJNqnnlK2rzQ2Fqdm26xGJ0eFbovXZv4"
+      crossorigin="anonymous"
+    ></script>
     <script type="module">
       // The field "Excel file" of the entry "Dataset" (issue #77). If its
       // code does not load, the CMS starts without it: the other entries

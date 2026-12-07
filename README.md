@@ -138,7 +138,12 @@ How it is made:
 * `src/lib/settings-schema.js` is the one list of the settings. It gives the fields of the CMS (`src/lib/cms-config.js`), the tuning panel (`?tune`) and the check of the saved values.
 * To add a setting: add it to the list, and add its value to the data file of its group (for a text: to the file of each language). The CMS shows it after the next build.
 * To add a text of the interface: add a line to `UI_FIELDS` in the list, add the words to the two text files, and use `t("key")` in the component.
-* `public/admin/index.html` is a static page that loads the newest release of version 5 of the CMS from a CDN. `src/pages/admin/config.json.js` gives it the configuration.
+* `public/admin/index.html` is a static page that loads the CMS from a CDN. `src/pages/admin/config.json.js` gives it the configuration.
+* The version of the CMS is fixed (5.6.6), and the page has an integrity value for the file. The browser does not run a file that is different. The reasons: the page holds a token with write access, and the dataset field uses functions of this version.
+* To take a new version of the CMS:
+  1. Change the version number in the address of the script in `public/admin/index.html`.
+  2. Calculate the new integrity value: `curl -sL <address of the script> | openssl dgst -sha384 -binary | openssl base64 -A`. Put it after `sha384-`.
+  3. Test the four entries locally, and the entry **Dataset** with a workbook, before the merge.
 * The category colours and the look of a marker are CSS custom properties. Each page writes them from the data file (`src/components/Head.astro`, `src/lib/settings-css.js`). The stylesheet keeps only their names.
 
 ## Notebooks
