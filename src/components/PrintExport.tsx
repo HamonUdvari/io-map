@@ -45,18 +45,20 @@ export default function PrintExport() {
         const veil = `geneva-${frame}-veil-${year}`;
         const basemap = `geneva-${frame}-${year}-basemap`;
         const files: [string, string, string, Blob][] = [
-          // the two SVG files link the basemap: small text files, with the
-          // colours in the style block at their start
+          // The two SVG files link the basemap: small text files, with the
+          // colours in the style block at their start. A file name starts
+          // with the type of the file, "linked" or "composite", so the two
+          // types are apart in a folder.
           [
             "download-svg-ring",
             "SVG, Institute with a ring",
-            `${ring}.svg`,
+            `linked-${ring}.svg`,
             new Blob([r.svgLinked], { type: "image/svg+xml" }),
           ],
           [
             "download-svg-veil",
             "SVG, Institute in front of a veil",
-            `${veil}.svg`,
+            `linked-${veil}.svg`,
             new Blob([r.svgVeilLinked], { type: "image/svg+xml" }),
           ],
           [
@@ -71,17 +73,18 @@ export default function PrintExport() {
             `${basemap}-original.png`,
             r.basemapOriginal,
           ],
-          // one large file each, with the basemap inside
+          // one large file each, with the basemap inside (the composite files
+          // of scripts/export-print.js)
           [
-            "download-svg-ring-embedded",
+            "download-svg-ring-composite",
             "One file: SVG with a ring, basemap inside",
-            `${ring}-embedded.svg`,
+            `composite-${ring}.svg`,
             new Blob([r.svgEmbedded], { type: "image/svg+xml" }),
           ],
           [
-            "download-svg-veil-embedded",
+            "download-svg-veil-composite",
             "One file: SVG with a veil, basemap inside",
-            `${veil}-embedded.svg`,
+            `composite-${veil}.svg`,
             new Blob([r.svgVeilEmbedded], { type: "image/svg+xml" }),
           ],
         ];
@@ -164,8 +167,9 @@ export default function PrintExport() {
             // the file with the basemap inside: the link of the other files
             // does not work from this page
             src={
-              downloads.value.find((d) => d.id === "download-svg-ring-embedded")
-                ?.url
+              downloads.value.find(
+                (d) => d.id === "download-svg-ring-composite",
+              )?.url
             }
             alt={`Map of ${r.year}`}
           />
