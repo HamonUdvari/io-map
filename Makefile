@@ -62,17 +62,21 @@ swisstopo-layers:
 	node scripts/swisstopo-layers.js
 
 # Print images (issue #14): 1927, 1975 and 2025 in three frames, as SVG files in
-# the folder print-export/. All SVG files are side by side, and the basemap
-# pictures that they link are in print-export/basemap/. The pictures are large
-# (about 500 MB), so the folder is not in git (.gitignore): this target makes
-# it again.
+# the folder print-export/. All SVG files are side by side, and a name starts
+# with the type of the file. linked-….svg is a small file; the basemap
+# pictures that these files link are in print-export/basemap/. composite-….svg
+# is the same image as one file with its basemap inside: for a program that
+# does not load the linked picture. The folder is large (about 500 MB, and
+# 1.5 GB more for the composite files), so it is not in git (.gitignore): this
+# target makes it again.
 # It needs the dev server of the site: `npm run dev` in another terminal.
 # The city frame is at tile level 17, the most detail that the map scans have.
 # The two larger frames are at level 16: level 17 gives files that are too large.
 PRINT_OUT ?= print-export
 PRINT_BASE ?= http://localhost:4321/io-map/
 PRINT_YEARS ?= 1927,1975,2025
-# more files: --original --previews --embedded (scripts/export-print.js)
+# more files: --original --previews; no composite files: --no-composite
+# (scripts/export-print.js)
 PRINT_FLAGS ?=
 
 print-export:
@@ -81,4 +85,9 @@ print-export:
 	node scripts/export-print.js --years $(PRINT_YEARS) --frames wide --level 16 --out "$(PRINT_OUT)" --base "$(PRINT_BASE)" $(PRINT_FLAGS)
 	node scripts/export-print.js --years $(PRINT_YEARS) --frames centred --level 16 --out "$(PRINT_OUT)" --base "$(PRINT_BASE)" $(PRINT_FLAGS)
 
-.PHONY: dl-maps data clean-data correct-data process-upload data-diff geocode geocode-retry geocode-audit zeitreise-editions swisstopo-layers print-export
+# Only the composite files, from the linked SVG files and the basemaps that
+# are in the folder: no dev server and no new download of the basemap.
+print-composite:
+	node scripts/export-print.js --composite-only --out "$(PRINT_OUT)"
+
+.PHONY: dl-maps data clean-data correct-data process-upload data-diff geocode geocode-retry geocode-audit zeitreise-editions swisstopo-layers print-export print-composite

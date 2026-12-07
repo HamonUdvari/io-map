@@ -324,13 +324,23 @@ export async function buildPrint({
     `Basemap: ${basemap.layer.label}, edition ${basemap.layer.shownYear}, © swisstopo. ` +
     `Frame: ${P.frames[frame].sideKm} km square, centre ${P.frames[frame].center.join(", ")}.`;
 
-  const svg = (href, form) =>
+  // The picture of the basemap. Its address is in the attribute
+  // xlink:href, the older name of href: Adobe Illustrator and other vector
+  // programs read only that name, and show no basemap without it. A file
+  // with a link has the two names (a browser takes href). A file with the
+  // picture inside has the older name only: the picture is most of the file,
+  // and it must be in the file once.
+  const image = (href, inside) =>
+    `<image width="${size}" height="${size}" ` +
+    (inside ? "" : `href="${href}" `) +
+    `xlink:href="${href}"/>`;
+  const svg = (href, form, inside = false) =>
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${P.inches}in" height="${P.inches}in" viewBox="0 0 ${size} ${size}">\n` +
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${P.inches}in" height="${P.inches}in" viewBox="0 0 ${size} ${size}">\n` +
     `  <title>Mapping Multilateral Geneva — ${year}</title>\n` +
     `  <desc>${escapeXml(description)}</desc>\n` +
     style(form) +
-    `  <g id="basemap">\n    <image width="${size}" height="${size}" href="${href}"/>\n  </g>\n` +
+    `  <g id="basemap">\n    ${image(href, inside)}\n  </g>\n` +
     `${groups.join("\n")}\n${instituteLayers[form]}\n</svg>\n`;
 
   const embedded = await toDataUrl(basemap.dark);
@@ -351,9 +361,9 @@ export async function buildPrint({
     exactLevel: geometry.exact, // the tiles are in the image as they are
     // self-contained (basemap embedded) and linked (basemap as a file beside
     // it), for each form of the Institute
-    svgEmbedded: svg(embedded, "ring"),
+    svgEmbedded: svg(embedded, "ring", true),
     svgLinked: svg(linked, "ring"),
-    svgVeilEmbedded: svg(embedded, "veil"),
+    svgVeilEmbedded: svg(embedded, "veil", true),
     svgVeilLinked: svg(linked, "veil"),
     basemapDark: basemap.dark,
     basemapOriginal: basemap.original,
