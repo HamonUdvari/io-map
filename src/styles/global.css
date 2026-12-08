@@ -542,10 +542,13 @@
        (the component forces the open state), page padding from the edges;
        it floats free of the viewport edge, so all corners round. self-start
        + max-h: short content hugs, long content fills and scrolls (mobile
-       keeps the stretched height — the detent math needs it) */
+       keeps the stretched height — the detent math needs it). The max-h
+       leaves the page space below a long panel: the panel ends at the height
+       of the zoom buttons, not at the edge of the window (a margin alone
+       does not make a panel of full height shorter) */
     @variant desktop {
       @apply w-full max-w-(--panel-width) justify-self-start;
-      @apply max-h-full self-start;
+      @apply max-h-[calc(100%-var(--page-py))] self-start;
       @apply mb-(--page-py) ml-(--page-px);
       @apply rounded-io-panel;
     }
