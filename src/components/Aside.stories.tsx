@@ -26,13 +26,15 @@ export const Interactive: Story = {
   },
 };
 
-// The three notes of an empty list (ListEmpty), as [title, text]: the keys
-// of the words of the site.
+// The four notes of an empty list (ListEmpty), as [title, text]: the keys
+// of the words of the site. One text names a year.
 const NOTES = [
   ["emptyPinsTitle", "emptyPinsText"],
   ["emptyViewTitle", "emptyViewText"],
+  ["emptyMatchTitle", "emptyMatchText"],
   ["emptyPinsMatchTitle", "emptyPinsMatchText"],
 ];
+const YEAR = { year: 2025 };
 
 // the note of the tab "Pinned" with no pins, in the language of the Storybook
 export const AboutPins: Story = {
@@ -51,9 +53,9 @@ export const LongestNote: Story = {
   parameters: { controls: { disable: true } },
   render: () => {
     const [title, text] = NOTES.reduce((longest, note) =>
-      t(note[1]).length > t(longest[1]).length ? note : longest,
+      t(note[1], YEAR).length > t(longest[1], YEAR).length ? note : longest,
     );
-    return <Aside title={t(title)}>{t(text)}</Aside>;
+    return <Aside title={t(title)}>{t(text, YEAR)}</Aside>;
   },
   decorators: [(Story) => <div class="w-72">{Story()}</div>],
 };

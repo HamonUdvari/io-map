@@ -277,6 +277,35 @@ export const YEAR_EMPTY_CATEGORY =
   YEARS.findLast((year) => countsIn(year).some(([, total]) => total === 0)) ??
   YEAR_FEWEST;
 
+// The category that has no organisation on the map in that year ("io" in
+// 2026). With its chip on, no organisation matches the filters. Computed.
+// If a later dataset has no such category, this is the first category, and
+// the story "No Match In A Category" then shows rows: the case is gone.
+export const EMPTY_CATEGORY: string =
+  CATEGORY_ORDER[
+    Math.max(
+      countsIn(YEAR_EMPTY_CATEGORY).findIndex(([onMap]) => onMap === 0),
+      0,
+    )
+  ];
+
+// A part of the map with no organisation in any year, as a lon/lat bbox
+// [w, s, e, n]: a strip at the west of all the addresses of the dataset.
+// With this part in view, the tab "In view" has no rows. Organisations that
+// match the filters exist in the other parts of the map. Computed.
+export const VIEW_WITH_NO_ORGANISATION: number[] = (() => {
+  let west = Infinity;
+  let south = Infinity;
+  let north = -Infinity;
+  for (const year of YEARS)
+    for (const d of pointsIn(year) as Row[]) {
+      west = Math.min(west, d.long);
+      south = Math.min(south, d.lat);
+      north = Math.max(north, d.lat);
+    }
+  return [west - 0.02, south, west - 0.01, north];
+})();
+
 // The largest number that a cluster of the map can show: all the
 // organisations of one category on the map in one year (the map makes one
 // set of clusters for each category). 208 organisations. Computed.

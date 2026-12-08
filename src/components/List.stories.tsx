@@ -15,7 +15,9 @@ import { t, compareNames } from "../lib/i18n.js";
 // the section "Showing" (name filter and tabs), the rows, and what an empty
 // list shows. All the state is local to the story: the filter, the tabs and
 // the pins work, with 40 organisations of the real dataset. There is no map
-// here, so "Zoom to results" does nothing.
+// here: all 40 are in view. An empty tab "In view" thus means that no
+// organisation matches the name filter (the note "no-match", which has no
+// button "Zoom to results").
 function ListExample({
   startTab = "in-view",
   startQuery = "",
@@ -52,7 +54,7 @@ function ListExample({
       (!showPinned || pins.value.includes(d.uniqueName)),
   );
   let empty: ListEmptyKind | null = null;
-  if (visible.length === 0 && !showPinned) empty = "in-view";
+  if (visible.length === 0 && !showPinned) empty = "no-match";
   if (visible.length === 0 && showPinned && pins.value.length === 0)
     empty = "pinned";
   if (visible.length === 0 && showPinned && pins.value.length > 0)
@@ -107,6 +109,7 @@ function ListExample({
         />
         <ListEmpty
           kind={empty}
+          year={2025}
           onZoomToResults={() => {}}
           onClearFilters={() => (query.value = "")}
         />
@@ -144,10 +147,12 @@ export const NoPins: Story = {
   render: () => <ListExample startTab="pinned" />,
 };
 
-// A name that matches nothing: the note and the two buttons. "Clear all
-// filters" brings the rows back.
+// A name that matches nothing: the note, and "Clear all filters", which
+// brings the rows back. The button "Zoom to results" does not show: no
+// organisation matches (issue #106). The story keeps its first identifier.
 export const NoneInView: Story = {
-  render: () => <ListExample startQuery="Atlantis" startPinned />,
+  name: "No Match",
+  render: () => <ListExample startQuery="Atlantis" />,
 };
 
 // The name filter hides all the pinned organisations.

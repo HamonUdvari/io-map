@@ -33,6 +33,8 @@
     "clearFilters": "Effacer tous les filtres",
     "emptyViewTitle": "Aucune organisation dans la vue",
     "emptyViewText": "Rien ne correspond aux filtres dans cette partie de la carte. Zoomez sur les résultats pour afficher tout ce qui correspond, ou effacez tous les filtres.",
+    "emptyMatchTitle": "Aucune organisation ne correspond",
+    "emptyMatchText": "Aucune organisation sur la carte ne correspond aux filtres en {year}. Effacez tous les filtres, ou choisissez une autre année.",
     "emptyPinsTitle": "Aucune organisation épinglée",
     "emptyPinsText": "Une épingle garde une organisation sur la carte et dans cette liste, même quand un filtre la masque. Pour épingler une organisation, ouvrez-la et utilisez le bouton d’épingle.",
     "emptyPinsMatchTitle": "Aucune organisation épinglée ne correspond",

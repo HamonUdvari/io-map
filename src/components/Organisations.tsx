@@ -53,7 +53,9 @@ const TINTS: Record<string, string> = {
 //   shows (year + category + name filters + current viewport), sorted A–Z;
 //   a pinned organisation shows in addition, also when a filter would hide
 //   it. The tab "Pinned (n)" shows only the pinned organisations. A list
-//   with no rows shows a note and the buttons that bring rows back.
+//   with no rows shows a note and the buttons that bring rows back. The
+//   note says why: organisations match and none is in the map view, or no
+//   organisation matches at all.
 // - an organisation selected (marker click): the category-tinted InfoBox;
 //   clicking the map background clears the selection and restores the table
 // `class` reaches the Drawer root — the page passes its grid placement.
@@ -204,6 +206,10 @@ export default function Organisations({
   const cats = categories.value;
   const bbox = mapBbox.value;
   const showPinned = tab.value === "pinned";
+  // The results: the organisations that the map shows in the year, in its
+  // whole area (the filtered organisations, and the pinned ones in
+  // addition). "Zoom to results" moves the map to them.
+  const results = filteredPoints(year.value, cats, query.value, pins);
   const visible = (
     showPinned
       ? // only the pinned organisations, wherever they are on the map; the
@@ -212,9 +218,8 @@ export default function Organisations({
           (d: any) =>
             pins.includes(d.uniqueName) && nameMatches(d, query.value),
         )
-      : // what the map shows in its area: the filtered organisations, and
-        // the pinned ones in addition
-        filteredPoints(year.value, cats, query.value, pins).filter(
+      : // the results in the part of the map that is in view
+        results.filter(
           (d: any) =>
             bbox === null ||
             (d.long >= bbox[0] &&
@@ -245,9 +250,15 @@ export default function Organisations({
       right: t("notOnMap", { year: year.value }),
     })),
   ];
-  // why the list has no rows; null when it has rows
+  // Why the list has no rows; null when it has rows. The tab "In view" has
+  // two reasons (issue #106):
+  // - results exist, and none is in the map view: "Zoom to results" brings
+  //   them into view;
+  // - there is no result at all: the map has nothing to go to.
   let empty: ListEmptyKind | null = null;
-  if (rows.length === 0 && !showPinned) empty = "in-view";
+  if (rows.length === 0 && !showPinned && results.length > 0) empty = "in-view";
+  if (rows.length === 0 && !showPinned && results.length === 0)
+    empty = "no-match";
   if (rows.length === 0 && showPinned && pins.length === 0) empty = "pinned";
   if (rows.length === 0 && showPinned && pins.length > 0)
     empty = "pinned-filtered";
@@ -300,6 +311,8 @@ export default function Organisations({
       />
       <ListEmpty
         kind={empty}
+        year={year.value}
+        filtersOn={cats.length > 0 || query.value !== ""}
         onZoomToResults={zoomToFit}
         onClearFilters={clearFilters}
       />

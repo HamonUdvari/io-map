@@ -5,12 +5,14 @@ import { CATEGORY_ORDER } from "../lib/categories.js";
 import { useSiteState, type SiteState } from "./stories-site";
 import {
   inLanguage,
+  EMPTY_CATEGORY,
   FOURTH_CATEGORY,
   LONGEST_NAME,
   MOST_NEIGHBOURS,
   MOST_TIMELINE_ENTRIES,
   STATUS_CASES,
   TITLE_MOST_LINES,
+  VIEW_WITH_NO_ORGANISATION,
   YEAR_EMPTY_CATEGORY,
   YEAR_FEWEST,
   YEAR_MOST,
@@ -27,8 +29,8 @@ import {
 //
 // There is no map in these stories. The list thus shows all the
 // organisations of the year that are on the map, as when the whole map is in
-// view, and "Zoom to results" does nothing. The stories "Page/Site" have the
-// map.
+// view, and "Zoom to results" does nothing. A story can give the part of the
+// map in view (`view`). The stories "Page/Site" have the map.
 //
 // The frame is that of the page: the drawer fills the second row of a grid
 // as high as the window. On a phone and a tablet it is the bottom sheet (use
@@ -62,6 +64,7 @@ const meta = {
     query: { control: "text" },
     selected: { control: "text" },
     pinned: { control: "object" },
+    view: { table: { disable: true } },
   },
   render: (args) => <Bound {...args} />,
 } satisfies Meta;
@@ -102,10 +105,41 @@ export const OneCategory: Story = {
   args: { ...List.args, categories: ["special"] },
 };
 
-// A name that matches nothing: the note, and the two buttons that bring rows
-// back. "Clear all filters" works.
+// The map shows a part with no organisation, and organisations exist in its
+// other parts. A category chip is on. The list shows the note and the two
+// buttons that bring rows back. "Zoom to results" moves the map to the
+// organisations that match the filters. There is no map here, so the button
+// does nothing.
 export const NoneInView: Story = {
+  args: {
+    ...List.args,
+    categories: ["pr"],
+    view: VIEW_WITH_NO_ORGANISATION,
+  },
+};
+
+// The same part of the map with no filter on: "Clear all filters" has
+// nothing to clear, so only "Zoom to results" shows.
+export const NoneInViewNoFilter: Story = {
+  args: { ...List.args, view: VIEW_WITH_NO_ORGANISATION },
+};
+
+// A name that matches nothing (issue #106): no organisation on the map
+// matches the filters in the year. The map has nothing to go to, so "Zoom to
+// results" does not show. The note names the year, and "Clear all filters"
+// brings the rows back.
+export const NoMatch: Story = {
   args: { ...List.args, query: "Atlantis" },
+};
+
+// The same note for a category chip: the chip of a category that has no
+// organisation in the year (the international organisations in 2026).
+export const NoMatchInACategory: Story = {
+  args: {
+    ...List.args,
+    year: YEAR_EMPTY_CATEGORY,
+    categories: [EMPTY_CATEGORY],
+  },
 };
 
 // Four pinned organisations, and the tab "Pinned" (the story selects it).

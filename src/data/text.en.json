@@ -33,6 +33,8 @@
     "clearFilters": "Clear all filters",
     "emptyViewTitle": "No organisations in view",
     "emptyViewText": "Nothing in this part of the map matches the filters. Zoom to results to bring all that match into view, or clear all filters.",
+    "emptyMatchTitle": "No organisations match",
+    "emptyMatchText": "No organisation on the map matches the filters in {year}. Clear all filters, or go to another year.",
     "emptyPinsTitle": "No pinned organisations",
     "emptyPinsText": "A pin keeps an organisation on the map and in this list, also when a filter hides it. To pin one, open it and press the pin button.",
     "emptyPinsMatchTitle": "No pinned organisations match",

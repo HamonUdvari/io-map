@@ -260,6 +260,7 @@ const META_FIELDS = [
 // the texts of the interface that are one or more full sentences
 const LONG_TEXTS = new Set([
   "emptyViewText",
+  "emptyMatchText",
   "emptyPinsText",
   "emptyPinsMatchText",
 ]);
@@ -299,8 +300,27 @@ const UI_FIELDS = [
     ["year"],
   ],
   ["list", "clearFilters", "Empty list: button that clears the filters"],
-  ["list", "emptyViewTitle", "Empty list, tab “In view”: title"],
-  ["list", "emptyViewText", "Empty list, tab “In view”: text"],
+  [
+    "list",
+    "emptyViewTitle",
+    "Empty list, tab “In view”, no result in the map view: title",
+  ],
+  [
+    "list",
+    "emptyViewText",
+    "Empty list, tab “In view”, no result in the map view: text",
+  ],
+  [
+    "list",
+    "emptyMatchTitle",
+    "Empty list, tab “In view”, no result on the map: title",
+  ],
+  [
+    "list",
+    "emptyMatchText",
+    "Empty list, tab “In view”, no result on the map: text",
+    ["year"],
+  ],
   ["list", "emptyPinsTitle", "Empty list, tab “Pinned”: title"],
   ["list", "emptyPinsText", "Empty list, tab “Pinned”: text"],
   [

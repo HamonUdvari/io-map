@@ -38,6 +38,12 @@ export type SiteState = {
   selected?: string | null;
   /** the pinned organisations (uniqueName) */
   pinned?: string[];
+  /**
+   * The part of the map in view, as a lon/lat bbox [w, s, e, n]: the list
+   * shows only the organisations in it. null: all of the map (a story with
+   * no map). A map on the page writes its own view over this value.
+   */
+  view?: number[] | null;
 };
 
 // the values that the site starts with (src/lib/state.js)
@@ -47,6 +53,7 @@ const START: Required<SiteState> = {
   query: "",
   selected: null,
   pinned: [],
+  view: null,
 };
 
 // one value of the state goes into its signal
@@ -56,6 +63,7 @@ const SIGNALS = {
   query,
   selected: selectedOrg,
   pinned: pinnedOrgs,
+  view: mapBbox,
 } as const;
 type Key = keyof typeof SIGNALS;
 const KEYS = Object.keys(SIGNALS) as Key[];
@@ -65,13 +73,13 @@ const write = (state: Required<SiteState>, keys: Key[] = KEYS) =>
     for (const key of keys) SIGNALS[key].value = state[key];
   });
 
-// What the islands write themselves: the row under the pointer, the part of
-// the map in view, the highlight of the map and the last camera command. A
-// story before this one can leave a value here.
+// What only the islands write: the row under the pointer, the highlight of
+// the map and the last camera command. A story before this one can leave a
+// value here. (The part of the map in view is in the state above: a map
+// writes it, and a story with no map can give it.)
 const clear = () =>
   batch(() => {
     hoveredOrg.value = null;
-    mapBbox.value = null;
     highlights.value = {};
     zoomCommand.value = null;
   });
