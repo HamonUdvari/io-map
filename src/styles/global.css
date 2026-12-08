@@ -601,6 +601,13 @@
 
     .drawer-content {
       @apply min-h-0 grow overflow-y-auto overscroll-contain;
+      /* The place of the scrollbar is always there, also when the content is
+         short and has no scrollbar. The content thus keeps one width: it
+         does not jump when a list becomes short or long, or when an
+         organisation opens. A scrollbar that lies over the content (a phone,
+         a Mac with no mouse) has no place of its own, and nothing changes
+         there. */
+      @apply scrollbar-gutter-stable;
       /* anchor jumps (infobox nav) glide instead of teleporting */
       @apply scroll-smooth motion-reduce:scroll-auto;
       /* v4.3 scrollbar-color utilities: a transparent track lets the tinted
