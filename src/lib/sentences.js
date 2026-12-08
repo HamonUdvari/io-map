@@ -23,6 +23,11 @@ export const SENTENCES = {
   eventReopened: [],
   eventClosed: [],
   eventInformationUnavailable: [],
+  // the first and the last year of an entry in the sources, for a year
+  // that has no event: the site makes these, so no timeline is empty
+  eventFirstYear: [],
+  eventLastYear: [],
+  eventOnlyYear: [],
   // a link to the entries before this one: on the rows of the sheet
   eventSucceeds: ["names"],
   eventSplitFrom: ["names"],

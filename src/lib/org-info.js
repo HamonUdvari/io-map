@@ -294,6 +294,17 @@ const groupLinks = (links, keyOf) => {
 // - the entries after it: while this entry goes on, in the year of the link.
 //   The links from its last year on are its end: one event for each kind, in
 //   the first of these years ("Split into A and B").
+//
+// The first and the last year of the entry in the sources are in the
+// timeline, too. Many entries have no event and no note in any row: their
+// rows say only that the entry was there. Without these two years their
+// timeline is empty, and the reader cannot know if data is missing or if
+// something failed.
+// - "First year in the sources": the first year, when it has no event;
+// - "Last year in the sources": the last year, when it has no event;
+// - "Only year in the sources": an entry of one year, when it has no event.
+// A year that has an event (or a note, or a link to another entry) is in
+// the timeline already: it gets no such line.
 export function eventGroups(history) {
   const groups = [];
   // the last row of an EARLIER year: a row of the same year (an address
@@ -341,6 +352,20 @@ export function eventGroups(history) {
     groupOf(links[0].year).events.push(
       relationEvent(OPPOSITE_SENTENCE[links[0].event], links),
     );
+
+  // the first and the last year in the sources, when they have no event
+  // (see above)
+  const first = history[0].year;
+  const inTimeline = (year) => groups.some((group) => group.year === year);
+  const mark = (year, key) => {
+    if (!inTimeline(year))
+      groupOf(year).events.push({ title: sentence(key), note: null });
+  };
+  if (first === last) mark(first, "eventOnlyYear");
+  else {
+    mark(first, "eventFirstYear");
+    mark(last, "eventLastYear");
+  }
   return groups;
 }
 

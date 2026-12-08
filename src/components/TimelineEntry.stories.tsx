@@ -45,6 +45,17 @@ export const Interactive: Story = {
   },
 };
 
+// The first year of an entry in the sources: the line that the site makes
+// for a first year (or a last year) that has no event, so that no timeline
+// is empty.
+export const FirstYear: Story = {
+  args: {
+    year: 1985,
+    onSelect: () => {},
+    events: [{ title: "First year in the sources", note: null }],
+  },
+};
+
 // Links to other entries (Figma frame "Timeline: merger at the start, split at
 // the end"): an entry that starts with a merger and ends with a split. The
 // names are links, so a long name wraps: the pointer on a name shows that
