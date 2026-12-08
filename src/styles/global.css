@@ -555,6 +555,15 @@
     /* the page overlay is pointer-events-none — re-enable, like .nav */
     @apply pointer-events-auto;
     @apply flex min-h-0 flex-col;
+    /* The drawer is an item of the page grid, and its column has no fixed
+       width. An item of a grid is as a rule not narrower than the longest
+       piece of text in it that has no space. An address of a website in a
+       description is such a piece. On a phone the sheet was then wider than
+       the window, with the pin and the close cross outside (issue #101).
+       With this rule the drawer has the width of its place, and the text of
+       the box must fit: see the break rule of .infobox. The title has no
+       break rule: see .drawer-title. */
+    @apply min-w-0;
     /* the surface color rides a variable so children (e.g. the sticky
        infobox anchors) can match it; the tint classes only swap the var */
     --drawer-surface: var(--color-io-neutral-50);
@@ -817,6 +826,14 @@
        start a little lower: 1/16 of the circle (2px for 32px). */
     @apply py-[calc(var(--drawer-control-height)/16)] [text-box:trim-both_cap_alphabetic];
 
+    /* No break rule for a long word (issue #101). A word that is wider than
+       the column of the title stays whole: it goes into the space at the
+       right of the column. One real title does this, in French on a phone
+       of 320px, by 9px and below the circles. With a break rule, that word
+       would lose its last letter to the next line. A name with a longer
+       word on the first two lines would go under the circles: no name of
+       the dataset does this. */
+
     /* On the desktop panel the title is text that the reader can select and
        copy (the name of the organisation). On the sheet the header is the
        handle of the sheet: a drag moves the sheet and a tap opens or closes
@@ -832,6 +849,12 @@
     /* pt only — the nearest section (last child) runs into the drawer's
        rounded bottom corners and is clipped by them, no trailing space */
     @apply flex flex-col gap-4 pt-2;
+    /* A piece of text with no space that is longer than its line (an address
+       of a website) breaks inside the piece (issue #101). The text of the
+       box comes from the dataset: the description, the values of the facts.
+       All text of the box takes the rule from here. Text with no such piece
+       does not change. */
+    @apply wrap-break-word;
 
     .infobox-photo {
       @apply flex flex-col gap-1 px-(--drawer-inset);
@@ -962,7 +985,10 @@
 
     .timeline-entry-event {
       @apply flex flex-col gap-1 text-io-base;
-      @apply wrap-break-word; /* unbroken tokens (long URLs in notes/refs) */
+      /* unbroken tokens (long URLs in notes/refs). The information box has
+         the same rule (.infobox): an entry keeps its own, because its
+         stories show it outside a box. */
+      @apply wrap-break-word;
 
       /* The first element of an event always has the normal size: the main
          point, or the note of an event that has no main point (the note is
