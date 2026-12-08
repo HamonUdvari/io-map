@@ -362,6 +362,16 @@ export default function MapCanvas({
       visibleRect: () => freeRect(),
       visibleChanged: freeAreaVersion,
     });
+    // The area for the camera commands ("Zoom to results", the centre on an
+    // organisation) and for the list of the organisations in view: the free
+    // area. On a phone, a sheet that is fully open covers the map, and no
+    // area is free. The area is then the one above the sheet at its half
+    // position. The limits of the map use the same rule: the open detent
+    // counts as half (sheetRestHeight in Drawer.tsx). "Zoom to results" thus
+    // brings rows back while the sheet is open (issue #106): the map moves
+    // below the sheet, and the list follows. An organisation that a tap on
+    // a row centres is in the same area, so it stays in the list.
+    const shownRect = () => freeRect() ?? freeRect("rest");
     // The camera target of "Zoom to results" (the command "fit"): the
     // organisations that the filters let through. null when they let none
     // through. The command and the state of its button (cameraCan) share it.
@@ -376,7 +386,7 @@ export default function MapCanvas({
       if (points.length === 0) return null;
       // camera targets are framed in the map area the UI leaves free, so a
       // fitted set never lands under the drawer
-      const rect = freeRect() ?? undefined;
+      const rect = shownRect() ?? undefined;
       const w = Math.min(...points.map((d: any) => d.long));
       const e = Math.max(...points.map((d: any) => d.long));
       const s = Math.min(...points.map((d: any) => d.lat));
@@ -415,7 +425,7 @@ export default function MapCanvas({
           {
             center: cmd.center,
             zoom: map.zoomLevel(),
-            rect: freeRect() ?? undefined,
+            rect: shownRect() ?? undefined,
           },
           { duration: 400 },
         );
@@ -496,7 +506,7 @@ export default function MapCanvas({
       freeAreaVersion.value += 1;
       // the free area can be another one: so can the target of "Zoom to results"
       cameraCanSoon();
-      const rect = freeRect();
+      const rect = shownRect();
       if (rect == null) return; // fully covered
       const [w, n] = map.invert([rect[0], rect[1]]);
       const [e, s] = map.invert([rect[2], rect[3]]);
