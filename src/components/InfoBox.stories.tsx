@@ -76,3 +76,10 @@ export const MergerThenSplit: StoryObj<{ name: string; year: number }> = {
   ...Interactive,
   args: { name: "United Arab Republic", year: 1965 },
 };
+
+// An entry with an address that has no place on the map (issue #59): the
+// status says so, and the box has no list of the nearest organisations.
+export const NotOnMap: StoryObj<{ name: string; year: number }> = {
+  ...Interactive,
+  args: { name: "Bulgaria", year: 1954 },
+};

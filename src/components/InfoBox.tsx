@@ -32,6 +32,7 @@ export type OrgStatus = {
   kind:
     | "present"
     | "present-no-address"
+    | "present-not-on-map"
     | "not-yet"
     | "closed"
     | "ended"

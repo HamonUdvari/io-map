@@ -41,6 +41,7 @@ export const SENTENCES = {
   eventAbsorbedBy: ["names"],
   statusPresent: [],
   statusPresentNoAddress: [],
+  statusPresentNotOnMap: [],
   statusNotYet: ["first"],
   statusClosed: ["year"],
   statusClosedBack: ["year", "back"],

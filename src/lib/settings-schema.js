@@ -189,6 +189,7 @@ const SENTENCE_FIELDS = [
   ["eventAbsorbedBy", "Link: the entry goes into an entry that exists"],
   ["statusPresent", "Status: present"],
   ["statusPresentNoAddress", "Status: present, no address"],
+  ["statusPresentNotOnMap", "Status: present, not on the map"],
   ["statusNotYet", "Status: not yet"],
   ["statusClosed", "Status: closed"],
   ["statusClosedBack", "Status: closed, back later"],

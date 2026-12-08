@@ -136,7 +136,7 @@ const endYear = (id, last) => {
 /**
  * @param {string} id uniqueName
  * @param {number} year
- * @returns {{kind: "present" | "present-no-address" | "not-yet" | "closed" | "ended" | "no-information" | "gap", label: string, year: number, first: number, last: number} | null}
+ * @returns {{kind: "present" | "present-no-address" | "present-not-on-map" | "not-yet" | "closed" | "ended" | "no-information" | "gap", label: string, year: number, first: number, last: number} | null}
  */
 export function orgStatus(id, year) {
   const history = orgRows(id);
@@ -150,10 +150,22 @@ export function orgStatus(id, year) {
     // of the viewed year has an address text, for the map or for display
     const located =
       hasAddress(state.addressInfoboxDisplay) || hasAddress(state.addressOSM);
+    if (!located) {
+      return {
+        ...base,
+        kind: "present-no-address",
+        label: sentence("statusPresentNoAddress"),
+      };
+    }
+    // An address is not always a place on the map (issue #59): a post office
+    // box, or an address without coordinates. The map then has no marker for
+    // the organisation, and the status says so. The same test as the list of
+    // the nearest organisations (nearestTo): a point in the year.
+    const onMap = pointsIn(year).some((d) => d.uniqueName === id);
     return {
       ...base,
-      kind: located ? "present" : "present-no-address",
-      label: sentence(located ? "statusPresent" : "statusPresentNoAddress"),
+      kind: onMap ? "present" : "present-not-on-map",
+      label: sentence(onMap ? "statusPresent" : "statusPresentNotOnMap"),
     };
   }
   if (year < first) {

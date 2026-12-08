@@ -95,6 +95,7 @@
     "eventAbsorbedBy": "Merged into {names}",
     "statusPresent": "Present in Geneva",
     "statusPresentNoAddress": "Present in Geneva, address not known",
+    "statusPresentNotOnMap": "Present in Geneva, not on the map",
     "statusNotYet": "Not yet in Geneva, first recorded in {first}",
     "statusClosed": "Closed in {year}",
     "statusClosedBack": "Closed in {year}, back in {back}",

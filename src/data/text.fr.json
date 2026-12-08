@@ -95,6 +95,7 @@
     "eventAbsorbedBy": "Rejoint {names}",
     "statusPresent": "Présence à Genève",
     "statusPresentNoAddress": "Présence à Genève, adresse inconnue",
+    "statusPresentNotOnMap": "Présence à Genève, pas sur la carte",
     "statusNotYet": "Pas encore à Genève, première mention en {first}",
     "statusClosed": "Fermeture en {year}",
     "statusClosedBack": "Fermeture en {year}, retour en {back}",
