@@ -35,6 +35,7 @@ const { Content } = await render(entry);
   <header class="about-header">
     {dialog && (
       <Button
+        class="button-title"
         type="button"
         command="close"
         commandfor="about"
@@ -43,7 +44,11 @@ const { Content } = await render(entry);
         {title}
       </Button>
     )}
-    {!dialog && <Button href={pageUrl(lang)}>{title}</Button>}
+    {!dialog && (
+      <Button class="button-title" href={pageUrl(lang)}>
+        {title}
+      </Button>
+    )}
   </header>
   <h1 class="sr-only" id="about-title">
     {savedText(lang, "aboutTitle")}

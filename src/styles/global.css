@@ -145,6 +145,16 @@
 @layer components {
   /* Live page-padding vars step per breakpoint (head-geneve pattern) */
   :root {
+    /* The space before and after the text of the site title (the variant
+       .button-title). The text of the title starts on the same line as the
+       text that is under it. On a phone and a tablet that is the timeline: a
+       control, so the space of the controls. On desktop that is the drawer
+       panel (its heading "Organisations", its list): the space of the drawer.
+       The title and the panel have the same distance from the edge of the
+       page (--page-px), so the two texts stay on one line when a value
+       changes. The About text starts on this line too. */
+    --title-inset: var(--control-inset);
+
     @variant tablet {
       --page-px: var(--page-px-tablet);
       --page-py: var(--page-py-tablet);
@@ -153,6 +163,7 @@
     @variant desktop {
       --page-px: var(--page-px-desktop);
       --page-py: var(--page-py-desktop);
+      --title-inset: var(--drawer-inset);
     }
   }
 
@@ -197,6 +208,14 @@
      of .button puts the box of the icon in the centre of the circle. */
   .button-round {
     @apply size-(--control-height) p-0;
+  }
+
+  /* The title of the site, in the navigation and in the About layer —
+     compose with .button. The space beside its text is not the space of the
+     controls: it puts the text on the line of the text under the title
+     (--title-inset). */
+  .button-title {
+    @apply px-(--title-inset);
   }
 
   /* Figma "Button", outline=true: a pill with the line and the height of the
@@ -1209,7 +1228,7 @@
     .about-section {
       /* a link to a section stops below the bar of the title */
       @apply scroll-mt-(--about-bar) border-t-(length:--infobox-line-width) border-io-neutral-950;
-      @apply grid gap-y-3 px-[calc(var(--page-px)+var(--control-inset))] pt-3 pb-8;
+      @apply grid gap-y-3 px-[calc(var(--page-px)+var(--title-inset))] pt-3 pb-8;
       @apply [counter-increment:section] [counter-reset:sub_subsub];
 
       @variant desktop {

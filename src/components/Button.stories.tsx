@@ -24,6 +24,13 @@ export const AsLink: Story = {
   },
 };
 
+// The title of the site — compose .button-title in. The space beside its
+// text puts the text on the line of the text under the title: the timeline on
+// a phone and a tablet, the drawer panel on desktop (wider there).
+export const Title: Story = {
+  args: { children: "Mapping Multilateral Geneva", class: "button-title" },
+};
+
 // the circle variant (Figma Round Button), as high as the controls on the
 // map — compose .button-round in. It holds an icon, not a letter, and the
 // icon has no name: the button gets its name from aria-label.
