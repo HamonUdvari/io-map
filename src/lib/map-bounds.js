@@ -3,16 +3,25 @@
 // of the dataset (all years), with the same centre and the side of its longer
 // edge.
 //
-// - Zoom-out stop ("block the zoom at the city level"): the first whole zoom
-//   level at or above the level where the square with a margin of `stopPad`
-//   fits the visible part of the map. A whole level draws the tiles at their
-//   own size, so the map is sharp. At the stop, the visible part can thus
-//   show less than the square.
+// - Zoom-out stop ("block the zoom at the city level"). It has two parts:
+//   - The regular stop: the first whole zoom level at or above the limit
+//     level. The limit level is the level where the square with a margin of
+//     `stopPad` fits the visible part of the map, and where the visible part
+//     is not larger than the map. A whole level draws the tiles at their own
+//     size, so the map is sharp. At the regular stop, the visible part can
+//     thus show less than the square.
+//   - The stop of a year (issue #99): the regular stop, if all organisations
+//     of the year that have a place on the map are in view there (each one
+//     `seenMargin` inside the visible part). If they are not, the stop is the
+//     level at which they fit, with `fitMargin` around them. That level is
+//     between the limit level and the regular stop. It is not below the
+//     limit level: in a year that needs more, the view at the stop does not
+//     show all organisations.
 // - Scroll area: the square with a margin of `scrollPad`. It stops at
 //   `mapEdge`. The visible part of the map cannot leave it.
 // - Start view: `startZoom` levels above the stop, on the points that the map
 //   shows first.
-import { geoRows } from "./orgs.js";
+import { geoRows, pointsIn, YEAR_MIN, YEAR_MAX } from "./orgs.js";
 
 // The tuning knobs.
 export const BOUNDS_PARAMS = {
@@ -22,6 +31,14 @@ export const BOUNDS_PARAMS = {
   stopPad: 0.25, // as a share of the square's side
   scrollPad: 0.5, // as a share of the square's side
   startZoom: 0, // whole numbers keep the first view sharp
+  // The stop of a year, in px from the edges of the visible part:
+  // - seenMargin: an organisation is in view when its place is this far
+  //   inside. Its dot (5 px of radius, with its line) is then complete;
+  // - fitMargin: the space around the organisations at a stop that is not
+  //   the regular stop. A small group (10 px of radius, with its line) at an
+  //   edge is then complete too, with a small space.
+  seenMargin: 6,
+  fitMargin: 16,
   // From 1956 on, the national map 1:25,000 has no content past its sheet
   // edges (about 5.885° E, 46.134° N, 6.336° E): the tiles there are empty.
   // The scroll area stops at these values. The north has no such edge.
@@ -96,11 +113,42 @@ const SCROLL = {
   y1: SQUARE.y + SCROLL_HALF,
 };
 
-// The limits for a visible map part of width x height px:
-// - minZoom: the zoom-out stop, a whole zoom level;
-// - extent: the scroll area, as a lon/lat bbox [w, s, e, n].
-export function viewLimitsFor(width, height) {
-  // px for each Mercator unit at the stop: the largest of three scales
+// The bounding box of the organisations of each year, in Mercator units.
+const yearBoxes = new Map();
+function yearBox(year) {
+  if (!yearBoxes.has(year)) yearBoxes.set(year, boxOf(pointsIn(year)));
+  return yearBoxes.get(year);
+}
+
+// The zoom level at which `box` fits a visible part of width x height px,
+// with `margin` px on each side. Infinity for one place, and for no place.
+function fitZoom(box, width, height, margin) {
+  if (!box) return Infinity;
+  const scale = Math.min(
+    Math.max(width - 2 * margin, 1) / (box.x1 - box.x0),
+    Math.max(height - 2 * margin, 1) / (box.y1 - box.y0),
+  );
+  return Math.log2(scale / TILE);
+}
+
+// The limits for a visible map part of width x height px, in `year`:
+// - minZoom: the zoom-out stop of the year. Without a year: the regular stop;
+// - wholeZoom: the regular stop, a whole zoom level;
+// - extent: the scroll area, as a lon/lat bbox [w, s, e, n]. It is the same
+//   in all years.
+// `fit` ([width, height] in px): the part that the organisations of a year
+// must fit. Default: the visible part. On a phone it is the part above the
+// sheet at its half detent, and width x height is the part with the sheet
+// closed.
+/**
+ * @param {number} width
+ * @param {number} height
+ * @param {number | null} [year]
+ * @param {number[] | null} [fit]
+ */
+export function viewLimitsFor(width, height, year = null, fit = null) {
+  const [fitWidth, fitHeight] = fit ?? [width, height];
+  // px for each Mercator unit at the limit level: the largest of three scales
   const scale = Math.max(
     // the stop square fits the short side of the visible part
     Math.min(width, height) / (SQUARE.side * (1 + 2 * BOUNDS_PARAMS.stopPad)),
@@ -109,24 +157,37 @@ export function viewLimitsFor(width, height) {
     // the visible part is not higher than the scroll area
     height / (SCROLL.y1 - SCROLL.y0),
   );
-  const minZoom = Math.ceil(Math.log2(scale / TILE));
+  const limitZoom = Math.log2(scale / TILE);
+  const wholeZoom = Math.ceil(limitZoom);
+  const { seenMargin, fitMargin } = BOUNDS_PARAMS;
+  const stopOf = (box) =>
+    fitZoom(box, fitWidth, fitHeight, seenMargin) >= wholeZoom
+      ? wholeZoom
+      : Math.max(limitZoom, fitZoom(box, fitWidth, fitHeight, fitMargin));
   // A visible part can be wider than the scroll area at the stop (a very wide
   // window). The area then grows to that width around its centre, and moves
-  // to stay on the map.
-  const span = Math.max(SCROLL.x1 - SCROLL.x0, width / (TILE * 2 ** minZoom));
+  // to stay on the map. The width is the one at the lowest stop of all years:
+  // the area thus does not change with the year, and a view at the stop of
+  // one year is inside the area in each other year.
+  let lowest = wholeZoom;
+  for (let y = YEAR_MIN; y <= YEAR_MAX; y++)
+    lowest = Math.min(lowest, stopOf(yearBox(y)));
+  const span = Math.max(SCROLL.x1 - SCROLL.x0, width / (TILE * 2 ** lowest));
   const x0 = Math.min(
     Math.max((SCROLL.x0 + SCROLL.x1 - span) / 2, EDGE.west),
     EDGE.east - span,
   );
   return {
-    minZoom,
+    minZoom: year == null ? wholeZoom : stopOf(yearBox(year)),
+    wholeZoom,
     extent: [lonOf(x0), latOf(SCROLL.y0), lonOf(x0 + span), latOf(SCROLL.y1)],
   };
 }
 
 // The view the map opens on, for the stop `minZoom`. Its centre is the centre
 // of the bounding box of `points`, so the space around them is the same on
-// opposite sides. Without points: the centre of the square.
+// opposite sides. Without points: the centre of the square. With the stop of
+// a year and the points of that year, the view shows all of them.
 export function startView(minZoom, points) {
   const box = boxOf(points);
   const { x, y } = box ? centreOf(box) : SQUARE;

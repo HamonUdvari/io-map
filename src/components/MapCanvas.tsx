@@ -16,7 +16,7 @@ import {
   pinnedOrgs,
   zoomCommand,
 } from "../lib/state.js";
-import { filteredPoints } from "../lib/orgs.js";
+import { filteredPoints, pointsIn } from "../lib/orgs.js";
 import {
   highlight as globalHighlight,
   type Highlight,
@@ -92,10 +92,11 @@ export default function MapCanvas({
     // - "rest": at the detent it is at, from fixed sizes. This area changes
     //   when the sheet comes to rest at another detent. It does not change
     //   while the sheet moves, or when its header grows;
-    // - "closed": at the closed detent. This is the largest area.
+    // - "closed": at the closed detent. This is the largest area;
+    // - "half": at the half detent. The page opens with the sheet there.
     // null when less than MIN_FREE px stay free.
     const freeRect = (
-      sheet: "live" | "rest" | "closed" = "live",
+      sheet: "live" | "rest" | "closed" | "half" = "live",
     ): number[] | null => {
       const r = hostEl.getBoundingClientRect();
       let { left, top, right, bottom } = r;
@@ -125,7 +126,7 @@ export default function MapCanvas({
             (box?.top ?? 0) + drawerEl.offsetTop + drawerEl.offsetHeight;
           const shown = sheetRestHeight(
             drawerEl,
-            sheet === "closed" ? "closed" : undefined,
+            sheet === "rest" ? undefined : sheet,
           );
           bottom = Math.min(bottom, layoutBottom - shown);
         }
@@ -161,41 +162,90 @@ export default function MapCanvas({
     //   part (the sheet closed). They thus do not change with the sheet.
     // - The scroll area must cover the part above the sheet at its detent.
     //   With the sheet half open, each point can thus come above the sheet.
+    // - The zoom-out stop follows the year: when the organisations of the
+    //   year do not all fit at the regular stop, the stop goes out until they
+    //   fit (map-bounds.js). They must fit the part above the sheet at its
+    //   half detent: the page opens with the sheet there. The scroll area
+    //   does not change with the year.
     // The nav and the drawer mount after the map and change the visible part.
     // Until the first input, each change thus sets the start view again. The
-    // start view centres on the points of the first year, above the sheet.
-    const firstPoints = filteredPoints(year.peek(), [], "");
+    // start view centres on the points of the year, above the sheet. It is
+    // the view of the year at the load: a change of the year does not move
+    // the camera, so a later change of the layout must give the same view.
     let touched = false;
+    const firstYear = year.peek();
+    const firstPoints = pointsIn(firstYear);
+    // What the last call applied: the canvas with the parts that the limits
+    // come from, and the visible part at the detent of the sheet. They are
+    // two keys, because followSheet applies only the second one: a change of
+    // the first one that waits for applyLimits must not get lost.
     let applied = "";
+    let appliedView = "";
+    // the regular stop (a whole level) of the visible part
+    let wholeStop = Infinity;
+    // The sizes that the limits come from: the largest visible part, and the
+    // part that the organisations of a year must fit. On desktop the two are
+    // the same part.
+    let stopSize = [0, 0];
+    let fitSize = [0, 0];
+    const limitsIn = (y: number) =>
+      viewLimitsFor(stopSize[0], stopSize[1], y, fitSize);
+    const sizeOf = (rect: number[]) => [rect[2] - rect[0], rect[3] - rect[1]];
     const visibleParts = () => {
       const { width, height } = hostSize();
       const stopRect = freeRect("closed") ?? [0, 0, width, height];
+      const fitRect = freeRect("half") ?? stopRect;
       const viewRect = freeRect("rest") ?? stopRect;
-      const key = [width, height, ...stopRect, ...viewRect]
+      const key = [width, height, ...stopRect, ...fitRect]
         .map(Math.round)
         .join();
-      return { width, height, stopRect, viewRect, key };
+      const viewKey = viewRect.map(Math.round).join();
+      return { width, height, stopRect, fitRect, viewRect, key, viewKey };
     };
     const applyLimits = () => {
-      const { width, height, stopRect, viewRect, key } = visibleParts();
-      if (key === applied) return;
+      const { width, height, stopRect, fitRect, viewRect, key, viewKey } =
+        visibleParts();
+      if (key === applied && viewKey === appliedView) return;
       applied = key;
-      const limits = viewLimitsFor(
-        stopRect[2] - stopRect[0],
-        stopRect[3] - stopRect[1],
-      );
-      const view = touched ? null : startView(limits.minZoom, firstPoints);
-      map.resize(width, height, { ...limits, viewRect, view });
+      appliedView = viewKey;
+      const [stopWidth, stopHeight] = sizeOf(stopRect);
+      const sameStopPart =
+        stopWidth === stopSize[0] && stopHeight === stopSize[1];
+      stopSize = [stopWidth, stopHeight];
+      fitSize = sizeOf(fitRect);
+      const { minZoom, wholeZoom, extent } = limitsIn(year.peek());
+      wholeStop = wholeZoom;
+      const view = touched
+        ? null
+        : startView(limitsIn(firstYear).minZoom, firstPoints);
+      // A new stop pushes the view in (resize), as a larger window must. The
+      // largest visible part did not change (the sheet moved, or its half
+      // detent has another height): the stop then does not push the view.
+      if (sameStopPart && view == null) map.setMinZoom(minZoom);
+      // below the regular stop, the map takes the tiles of the regular stop
+      // and draws them smaller: the view at the stop of a year is sharp
+      map.resize(width, height, {
+        minZoom,
+        extent,
+        sharpBelow: wholeZoom,
+        viewRect,
+        view,
+      });
     };
     applyLimits();
+    // The year changed: the stop follows it, and the camera does not move. A
+    // view that is farther out than the new stop stays (setMinZoom).
+    const disposeStop = effect(() => {
+      map.setMinZoom(limitsIn(year.value).minZoom);
+    });
     // The sheet came to rest at another detent: the visible part changed, the
     // canvas did not. The map stays where it is. It moves only when the new
     // part shows past the scroll area (the sheet closes while the map is at
     // its south limit). It then follows the sheet, at the pace of the sheet.
     const followSheet = () => {
-      const { viewRect, key } = visibleParts();
-      if (key === applied) return;
-      applied = key;
+      const { viewRect, viewKey } = visibleParts();
+      if (viewKey === appliedView) return;
+      appliedView = viewKey;
       const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
       map.setViewRect(viewRect, { duration: still ? 0 : SHEET_MS });
     };
@@ -309,7 +359,15 @@ export default function MapCanvas({
       if (cmd == null) return;
       zoomCommand.value = null;
       touched = true;
-      if (cmd.action === "in") map.zoomBy(2);
+      if (cmd.action === "in") {
+        // Below the regular stop (at the stop of a year), the view is between
+        // two whole levels. The button then goes one level in, to the nearest
+        // whole level: the map shows its tiles at their own size again, and
+        // the next steps stay at whole levels.
+        const level = map.zoomLevel();
+        const below = level < wholeStop - 1e-9;
+        map.zoomBy(below ? 2 ** (Math.round(level + 1) - level) : 2);
+      }
       if (cmd.action === "out") map.zoomBy(0.5);
       // camera targets are framed in the map area the UI leaves free, so a
       // centred organisation or a fitted set never lands under the drawer
@@ -413,6 +471,7 @@ export default function MapCanvas({
       clearTimeout(preloadPending);
       abortPreload();
       dispose();
+      disposeStop();
       disposeZoom();
       disposePreload();
       disposeMarkers();

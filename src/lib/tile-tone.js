@@ -13,7 +13,9 @@
 import { effect } from "@preact/signals";
 import { SETTINGS, settingsVersion } from "./settings.js";
 
-const CACHE_MAX = 400; // processed tiles kept alive; evictions revoke blobs
+// processed tiles kept alive; evictions revoke blobs. The preload reads it:
+// its bakes must leave room for the tiles that the map shows.
+export const CACHE_MAX = 400;
 const cache = new Map(); // url -> Promise<blobURL>
 const sources = new Map(); // blobURL -> url, to bake a tile again (retone)
 

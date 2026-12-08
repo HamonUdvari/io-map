@@ -107,7 +107,8 @@ function directZoom(a, b) {
 /** @param {{width?: number, height?: number, center?: number[], zoom?: number,
  *  minZoom?: number, maxZoom?: number, bw?: boolean, extent?: number[] | null,
  *  transform?: any, tileHref?: ((url: string) => Promise<string>) | null,
- *  tileFade?: number, baseZoom?: number | null, directFlights?: boolean}} [options] */
+ *  tileFade?: number, baseZoom?: number | null, directFlights?: boolean,
+ *  sharpBelow?: number | null}} [options] */
 export function createGenevaMap({
   width = 928,
   height = 500,
@@ -123,9 +124,13 @@ export function createGenevaMap({
   baseZoom = null,   // optional (needs `extent`): keep the whole extent loaded at this coarse
                      // zoom under everything, so a view that grows (zoom-out, fly-to) never
                      // shows an empty area while its own tiles load
-  directFlights = false // optional: a camera move (flyTo, zoomBy, a double click) keeps its zoom
+  directFlights = false, // optional: a camera move (flyTo, zoomBy, a double click) keeps its zoom
                      // between the zoom of its two ends (directZoom above). Default: the zoom
                      // curve of d3, which zooms out in the middle of a move
+  sharpBelow = null  // optional: a view below this zoom level takes the tiles of the level
+                     // above it and draws them smaller, so the map is sharp there (more tiles:
+                     // up to 4 times). Default: the nearest level, as d3-tile. The site gives
+                     // its regular zoom-out stop: a view can rest below it (the stop of a year)
 } = {}) {
   const node = document.createElement("div");
   node.style.position = "relative";
@@ -191,6 +196,15 @@ export function createGenevaMap({
   let lastReadyKey = null; // fire layerReadyCb once per level becoming ready
 
   const tileLevels = new Map(); // `${timeKey}|${z}` -> {key, timeKey, z, seq, g, url, loaded, errored, need}
+
+  // The tile level that the map takes for a view of scale `k`: the nearest level, or the
+  // level above the view when the view is below `sharpBelow`. LEVEL_EPS: a view at a
+  // whole level can be a hair above or below it after the arithmetic of a move.
+  const LEVEL_EPS = 1e-9;
+  const tileLevelAt = k => {
+    const z = Math.max(Math.log2(k / 256), 0);
+    return sharpBelow != null && z < sharpBelow - LEVEL_EPS ? Math.ceil(z - LEVEL_EPS) : tileLevel(k);
+  };
 
   const tileSizeAt = (z, k) => k / 2 ** z;
 
@@ -260,7 +274,7 @@ export function createGenevaMap({
     if (!layer) return null;
     // past the last level of the layer: its tiles, enlarged (a request for a
     // level that the layer does not have would fail)
-    tile.zoomDelta(Math.min(0, (layer.maxZoom ?? Infinity) - tileLevel(t.k)));
+    tile.zoomDelta(Math.min(tileLevelAt(t.k), layer.maxZoom ?? Infinity) - tileLevel(t.k));
     const tiles = tile.scale(t.k).translate([t.x, t.y])();
     const z = tiles.length ? tiles[0][2] : 0;
     const lv = levelFor(layer.timeKey, z);
@@ -379,6 +393,18 @@ export function createGenevaMap({
     ? [[viewRect[0], viewRect[1]], [viewRect[2], viewRect[3]]]
     : [[0, 0], [width, height]];
 
+  // The zoom-out stop (`minZoom`), and a view that is farther out than it. The stop can
+  // go in while the view stays (setMinZoom). The stop does not push that view: the view
+  // can stay where it is and go in, and it cannot go out. `heldK` is its scale. When the
+  // view is in past the stop, the stop applies again.
+  let heldK = null;
+  const stopK = () => 256 * 2 ** minZoom;
+  function trackStop(t) {
+    if (t.k >= stopK() * (1 - LEVEL_EPS)) heldK = null;
+    else if (heldK == null || t.k < heldK) heldK = t.k;
+    zoomBehavior.scaleExtent([Math.min(heldK ?? Infinity, stopK()), 256 * 2 ** maxZoom]);
+  }
+
   const zoomBehavior = d3.zoom()
       .clickDistance(4) // hand drift on a click must not suppress overlay click handlers
       .scaleExtent([256 * 2 ** minZoom, 256 * 2 ** maxZoom])
@@ -386,7 +412,7 @@ export function createGenevaMap({
       // a transition of the code has no source event; a gesture of the user has one,
       // and it stops a move that did not start yet
       .on("start", ({sourceEvent}) => { zooming = true; flight = sourceEvent == null ? nextFlight : null; nextFlight = null; })
-      .on("zoom", ({transform: t}) => render(t))
+      .on("zoom", ({transform: t}) => { trackStop(t); render(t); })
       .on("end", () => { zooming = false; flight = null; render(current); }); // settle: the covered level prunes the stack
   if (extent) zoomBehavior.translateExtent(unitTranslateExtent(extent));
   if (directFlights) zoomBehavior.interpolate(directZoom);
@@ -395,8 +421,10 @@ export function createGenevaMap({
   // d3 applies the scale/translate extents to gestures only. Programmatic
   // transforms (flyTo, resize, the initial view) go through this, so they obey
   // the same limits: scale clamped around the viewport centre, then panned back in.
-  function clamp(t) {
-    const [k0, k1] = zoomBehavior.scaleExtent();
+  // `k0`: the lowest scale. Default: the stop, or the scale of a view that the stop
+  // does not push (trackStop).
+  function clamp(t, k0 = zoomBehavior.scaleExtent()[0]) {
+    const k1 = zoomBehavior.scaleExtent()[1];
     const k = Math.max(k0, Math.min(k1, t.k));
     const view = viewExtent();
     if (k !== t.k) {
@@ -432,18 +460,22 @@ export function createGenevaMap({
     // `limits` (optional) sets, in the same step, the limits that follow the
     // canvas size:
     // - `viewRect`: see viewExtent. The point at its centre stays at its centre.
-    // - `minZoom`, `extent`: new values for the two options.
+    // - `minZoom`, `extent`, `sharpBelow`: new values for the three options. A new
+    //   `minZoom` pushes the view in to the stop (setMinZoom does not).
     // - `view` ({center, zoom, rect}): the camera moves there, centred in `rect`
     //   (default: the view rect).
     /** @param {number} w @param {number} h
      *  @param {{viewRect?: number[] | null, minZoom?: number, extent?: number[],
+     *    sharpBelow?: number | null,
      *    view?: {center: number[], zoom: number, rect?: number[]} | null} | null} [limits] */
     resize(w, h, limits = null) {
       const [[ax0, ay0], [ax1, ay1]] = viewExtent();
       width = w;
       height = h;
       viewRect = limits?.viewRect ?? null;
+      if (limits?.minZoom != null && limits.minZoom !== minZoom) heldK = null;
       minZoom = limits?.minZoom ?? minZoom;
+      if (limits?.sharpBelow !== undefined) sharpBelow = limits.sharpBelow;
       if (limits?.extent) {
         extent = limits.extent;
         zoomBehavior.translateExtent(unitTranslateExtent(extent));
@@ -451,7 +483,7 @@ export function createGenevaMap({
       const [[bx0, by0], [bx1, by1]] = viewExtent();
       svg.attr("viewBox", [0, 0, width, height]);
       tile.extent([[0, 0], [width, height]]);
-      zoomBehavior.extent(viewExtent()).scaleExtent([256 * 2 ** minZoom, 256 * 2 ** maxZoom]);
+      zoomBehavior.extent(viewExtent()).scaleExtent([Math.min(heldK ?? Infinity, stopK()), 256 * 2 ** maxZoom]);
       const t = limits?.view
         ? centerTransform({rect: viewRect ?? undefined, ...limits.view, width, height})
         : d3.zoomIdentity
@@ -472,6 +504,16 @@ export function createGenevaMap({
         nextFlight = {from: levelOf(current.k), to: levelOf(t.k)};
         svg.transition().duration(duration).call(zoomBehavior.transform, t);
       } else svg.call(zoomBehavior.transform, t);
+    },
+    // The zoom-out stop changed and the camera must not move (on the site, the stop
+    // follows the data of the year). A view that is farther out than the new stop
+    // stays, and its level is the lowest level until it is in past the stop: see
+    // trackStop.
+    /** @param {number} level */
+    setMinZoom(level) {
+      minZoom = level;
+      heldK = null;
+      trackStop(current);
     },
     setOverlay(drawFn) {
       overlayDraw = drawFn;
@@ -496,9 +538,11 @@ export function createGenevaMap({
     },
     flyTo(target, {duration = 1500} = {}) {
       const rect = target.rect ?? [0, 0, width, height];
-      const t = clamp(target.bbox
-        ? bboxTransform({bbox: target.bbox, pad: target.pad ?? 0.85, width, height, rect, wholeLevel: target.wholeLevel})
-        : centerTransform({center: target.center, zoom: target.zoom ?? Math.log2(current.k / 256), width, height, rect}));
+      // a fitted view is not farther out than the stop, also from a view that is
+      // (trackStop). A move to a centre keeps such a view at its level.
+      const t = target.bbox
+        ? clamp(bboxTransform({bbox: target.bbox, pad: target.pad ?? 0.85, width, height, rect, wholeLevel: target.wholeLevel}), stopK())
+        : clamp(centerTransform({center: target.center, zoom: target.zoom ?? Math.log2(current.k / 256), width, height, rect}));
       ensureTiles(t); // prefetch: the destination's tiles cover every frame of the fly
       nextFlight = {from: levelOf(current.k), to: levelOf(t.k)};
       svg.transition().duration(duration).call(zoomBehavior.transform, t);
@@ -508,7 +552,12 @@ export function createGenevaMap({
     project: ll => current.apply(unit(ll)),
     invert,
     zoomLevel: () => Math.log2(current.k / 256),
+    // the lowest level that the view can go to now: the stop, or the level of a view
+    // that the stop does not push (trackStop)
     minZoomLevel: () => Math.log2(zoomBehavior.scaleExtent()[0] / 256),
+    // the tile level that the map takes for a view of scale `k` (before the limit of
+    // the last level of a layer)
+    tileLevelAt,
     bbox: () => helpers().bbox,
     transform: () => current,
     levels: () => [...tileLevels.values()].map(lv => ({
