@@ -794,6 +794,13 @@
         /* the states of the pointer, as a button, and no text to select */
         @apply select-none;
         @apply control-states;
+
+        /* The chip of the section in view is on (dark): the chips show
+           where the reader is in the box. The component finds the section
+           and marks its chip (InfoBox.tsx). */
+        &[aria-current="true"] {
+          @apply control-on;
+        }
       }
     }
 

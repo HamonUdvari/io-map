@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import clsx from "clsx";
 import TimelineEntry, { type TimelineEvent } from "./TimelineEntry";
 import Table, { type TableRow } from "./Table";
@@ -43,6 +43,41 @@ export type OrgStatus = {
 
 // the id of the timeline entry of a year: the target of a year link
 const timelineYearId = (year: number) => `infobox-year-${year}`;
+
+// How far below its place a section can be and still be the section in view
+// (px): see sectionInView.
+const SECTION_REACH = 120;
+
+// The chip of the section in view. The place of a section is where a click
+// on its chip puts it: at the top of the scroll area, below the bar of the
+// chips (its scroll-margin-top). The section in view is the last one that is
+// at its place, or not more than SECTION_REACH below it. The first chip is
+// the start of the box: it is the one in view until the next section comes.
+// At the end of the scroll the last section is the one in view: when it is
+// short, it cannot come to the top.
+//
+// CSS can do this alone in some browsers (scroll-target-group and
+// :target-current), but its rule cannot be set. In a box with a short scroll
+// it shares that short distance between the chips: the last chip then comes
+// on when the title of its section is still far down in the box.
+function sectionInView(scroller: HTMLElement, chips: HTMLAnchorElement[]) {
+  const atEnd =
+    scroller.scrollTop > 0 &&
+    scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+  if (atEnd) return chips.at(-1) ?? null;
+  const edge = scroller.getBoundingClientRect().top;
+  let inView = chips[0] ?? null;
+  for (const chip of chips.slice(1)) {
+    const section = document.getElementById(chip.hash.slice(1));
+    if (section == null) continue;
+    const place =
+      section.getBoundingClientRect().top -
+      edge -
+      parseFloat(getComputedStyle(section).scrollMarginTop);
+    if (place <= SECTION_REACH) inView = chip;
+  }
+  return inView;
+}
 
 // Selected organisation detail (Figma component "InfoBox"), rendered in the drawer's
 // content slot on the category-tinted surface; the title lives in the drawer
@@ -99,6 +134,40 @@ export default function InfoBox({
       ?.closest(".drawer-content")
       ?.scrollTo({ top: 0, behavior: "instant" });
   }, [info.id ?? info.name]);
+
+  // The chip of the section in view is on (dark): the chips show where the
+  // reader is in the box. The effect finds the section at each scroll step
+  // (sectionInView) and the chip gets aria-current: assistive technology
+  // reads it, and the stylesheet takes the look from it (global.css
+  // .infobox-anchors), so the look and the state cannot disagree.
+  const anchors = useRef<HTMLElement>(null);
+  const [chipInView, setChipInView] = useState<string | null>(null);
+  const hasNearest = nearest.length > 0;
+  useEffect(() => {
+    const nav = anchors.current;
+    const scroller = root.current?.closest<HTMLElement>(".drawer-content");
+    if (nav == null || scroller == null) return;
+    const read = () => {
+      const chips = [
+        ...nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'),
+      ];
+      const chip = sectionInView(scroller, chips);
+      setChipInView(chip?.getAttribute("href") ?? null);
+    };
+    // one read for each frame, also when the browser sends more events
+    let frame = 0;
+    const readSoon = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(read);
+    };
+    readSoon();
+    scroller.addEventListener("scroll", readSoon, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", readSoon);
+    };
+  }, [info.id ?? info.name, hasNearest, groups.length]);
+  const inView = (href: string) => (chipInView === href ? "true" : undefined);
 
   // a value from a row of an earlier year is the last known one, with the
   // year of that row
@@ -194,15 +263,25 @@ export default function InfoBox({
       </dl>
 
       <h3 class="infobox-anchors-title">{t("anchorsTitle")}</h3>
-      <nav class="infobox-anchors" aria-label={t("anchorsLabel")}>
+      <nav class="infobox-anchors" aria-label={t("anchorsLabel")} ref={anchors}>
         {/* the chips stay in view while the box scrolls: this one goes back
             to the start of the box */}
-        <a href="#infobox-top">{t("anchorTop")}</a>
-        <a href="#infobox-timeline" onClick={onJump}>
+        <a href="#infobox-top" aria-current={inView("#infobox-top")}>
+          {t("anchorTop")}
+        </a>
+        <a
+          href="#infobox-timeline"
+          aria-current={inView("#infobox-timeline")}
+          onClick={onJump}
+        >
           {t("anchorTimeline")}
         </a>
-        {nearest.length > 0 && (
-          <a href="#infobox-nearest" onClick={onJump}>
+        {hasNearest && (
+          <a
+            href="#infobox-nearest"
+            aria-current={inView("#infobox-nearest")}
+            onClick={onJump}
+          >
             {t("anchorNearest")}
           </a>
         )}
