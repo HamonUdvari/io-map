@@ -15,10 +15,10 @@
   },
   "markerStyle": {
     "markerOutline": 1,
-    "markerOpacity": 100,
-    "markerHoverOpacity": 75,
+    "markerOpacity": 90,
+    "markerHoverOpacity": 100,
     "markerSelectedScale": 1.2,
-    "markerSelectedRing": 2
+    "markerStrongOutline": 3
   },
   "highlight": {
     "veilOpacity": 60,

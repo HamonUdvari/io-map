@@ -50,12 +50,12 @@
   /* The look of a map marker (.marker): five settings of the group
      "markerStyle", written by each page in the same way. Their names:
      --marker-outline-width (the light line around each circle),
-     --marker-opacity (the fill of a category marker),
+     --marker-opacity (the fill of a marker),
      --marker-hover-opacity (the same, under the pointer),
      --marker-selected-scale (the selected marker; also the echo of a list row),
-     --marker-selected-ring-width (the dark ring of the selected marker).
+     --marker-strong-outline-width (the thick light line of a marked marker:
+     selected, pinned, the row under the pointer, in front of the veil).
      The tuning panel (?tune) changes them live. */
-  --marker-pinned-ring-width: 2px; /* the dark ring of a pinned organisation */
 
   /* The look of the veil of the map (.map-veil): three settings of the group
      "highlight", written by each page in the same way as the ones above:
@@ -1145,33 +1145,53 @@
       @apply fill-io-special-500/(--marker-opacity) hover:fill-io-special-500/(--marker-hover-opacity);
     }
 
+    /* a cluster of more than one category, and a dot with no category
+       (Figma node-single-background): the same opacity rule as the
+       category markers */
     &.marker-cluster {
-      @apply bg-io-neutral-500/75 hover:bg-io-neutral-500;
-      @apply fill-io-neutral-500/75 hover:fill-io-neutral-500;
+      @apply bg-io-neutral-500/(--marker-opacity) hover:bg-io-neutral-500/(--marker-hover-opacity);
+      @apply fill-io-neutral-500/(--marker-opacity) hover:fill-io-neutral-500/(--marker-hover-opacity);
     }
 
     &.marker-neutral {
-      /* categoryless dark dot (Figma node-single-background) */
-      @apply bg-io-neutral-950/75 fill-io-neutral-950/75;
+      @apply bg-io-neutral-950/(--marker-opacity) hover:bg-io-neutral-950/(--marker-hover-opacity);
+      @apply fill-io-neutral-950/(--marker-opacity) hover:fill-io-neutral-950/(--marker-hover-opacity);
     }
 
-    /* A pinned organisation (Figma "Marker", state pinned): a dark ring.
-       It always shows, also when a filter would hide it, and it is never in
-       a cluster. Declared BEFORE the echo and the selection: a pinned marker
-       that is selected gets the scale of the selection too. */
+    /* The opacity of a marker: a little transparent as a rule
+       (--marker-opacity, a setting), and solid when the reader points at it
+       in some way: under the pointer (--marker-hover-opacity, above), while
+       it is selected, as the marker of a list row under the pointer, and in
+       front of the veil of the highlight. These states set the variable for
+       their marker, so the colour rules above stay as they are. */
+    &.marker-selected,
+    &.marker-hint,
+    .layer-front & {
+      @apply [--marker-opacity:100%];
+    }
+
+    /* A pinned organisation (Figma "Marker", state pinned): a thick light
+       line, not the thin one. It always shows, also when a filter would hide
+       it, and it is never in a cluster. Declared BEFORE the echo and the
+       selection: a pinned marker that is selected gets the look of the
+       selection. */
     &.marker-pinned {
-      @apply stroke-io-neutral-950 stroke-(length:--marker-pinned-ring-width);
+      @apply border-(length:--marker-strong-outline-width) stroke-(length:--marker-strong-outline-width);
     }
 
-    /* TODO(design): interim selected treatment — scale-up plus a dark ring
-       until the real selected-marker style is decided; override here in one
-       place */
-    /* TODO(design): table-row hover echoed on the map — selected's pop
-       with a thinner ring; declared BEFORE marker-selected so a selected
-       marker wins if both ever apply */
+    /* A marker in front of the veil of the highlight (markers.js,
+       drawFront): the same thick light line. */
+    .layer-front & {
+      @apply border-(length:--marker-strong-outline-width) stroke-(length:--marker-strong-outline-width);
+    }
+
+    /* The marker of a list row under the pointer, echoed on the map, and
+       the selected marker (below): larger, with the thick light line. The
+       two have one look: each is the organisation that the reader points
+       at. No marker has a dark line. */
     &.marker-hint {
       @apply scale-(--marker-selected-scale);
-      @apply stroke-io-neutral-950 stroke-1;
+      @apply border-(length:--marker-strong-outline-width) stroke-(length:--marker-strong-outline-width);
       /* The marker of a list row under the pointer is a new element, in
          front of the others (markers.js, drawFront). It starts at the
          normal size, so the growth plays as it does for the selection. */
@@ -1180,7 +1200,7 @@
 
     &.marker-selected {
       @apply scale-(--marker-selected-scale);
-      @apply stroke-io-neutral-950 stroke-(length:--marker-selected-ring-width);
+      @apply border-(length:--marker-strong-outline-width) stroke-(length:--marker-strong-outline-width);
     }
   }
 
