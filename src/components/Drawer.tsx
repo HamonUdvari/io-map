@@ -10,12 +10,14 @@ export type DrawerState = "closed" | "half" | "open";
 // Below it, the drawer is a bottom sheet.
 export const DRAWER_PANEL_QUERY = "(min-width: 80rem)";
 
-// The height of the sheet that shows at a detent, in px, from fixed sizes:
-// the half detent, and the smallest header for the closed detent (the real
-// header is taller with a wrapped title). For code that must not follow the
-// sheet while it moves or while its header grows, such as the limits of the
-// map. The open detent counts as half: the sheet then covers the map, and a
-// change between half and open must change nothing.
+// The height of the sheet that shows at a detent, in px, from sizes that do
+// not change with the content: the half detent (a fixed height, or the height
+// of the counts of the list when that is more), and the smallest header for
+// the closed detent (the real header is taller with a wrapped title). For
+// code that must not follow the sheet while it moves or while its header
+// grows, such as the limits of the map. The open detent counts as half: the
+// sheet then covers the map, and a change between half and open must change
+// nothing.
 export const sheetRestHeight = (
   el: HTMLElement,
   state: DrawerState = el.dataset.state as DrawerState,
@@ -118,19 +120,42 @@ export default function Drawer({
   // element of the header has the mark data-drawer-peek (the heading row of
   // the counts of the list), the closed sheet shows the header only down to
   // the end of that element.
+  //
+  // The half detent shows the header down to the end of the element with the
+  // mark data-drawer-rest (the counts of the list): write that height as
+  // --drawer-rest. The CSS takes it when it is more than the fixed height of
+  // the detent (a label of the counts on two lines). A header with no mark
+  // (an open organisation) keeps the last value, so the sheet does not move
+  // when an organisation opens. The first measure puts the sheet at its place
+  // with no slide: the page does not start with a sheet that moves.
   useEffect(() => {
     const el = root.current;
     const head = headerEl.current;
     if (el == null || head == null) return;
+    let first = true;
     const ro = new ResizeObserver(() => {
+      if (first) el.style.transition = "none";
+      // the boxes move with the sheet, so their differences do not
+      const top = head.getBoundingClientRect().top;
       const mark = head.querySelector("[data-drawer-peek]");
-      // both boxes move with the sheet, so their difference does not
       const peek =
         mark == null
           ? head.offsetHeight
-          : mark.getBoundingClientRect().bottom -
-            head.getBoundingClientRect().top;
+          : mark.getBoundingClientRect().bottom - top;
       el.style.setProperty("--drawer-peek", `${peek}px`);
+      const rest = head.querySelector("[data-drawer-rest]");
+      if (rest != null)
+        el.style.setProperty(
+          "--drawer-rest",
+          `${rest.getBoundingClientRect().bottom - top}px`,
+        );
+      if (first) {
+        // the read makes the browser apply the place before the transition
+        // comes back
+        void el.offsetHeight;
+        el.style.transition = "";
+        first = false;
+      }
     });
     ro.observe(head);
     return () => ro.disconnect();

@@ -46,7 +46,8 @@ function CountPair({ count, total }: Count) {
 // dots, the labels and the right edges line up with the list below.
 //
 // In the header of the drawer the heading row is what the closed sheet
-// shows: it has the mark data-drawer-peek (see Drawer).
+// shows: it has the mark data-drawer-peek. The half sheet shows all rows: the
+// list has the mark data-drawer-rest (see Drawer).
 //
 // The numbers change with each move of the map, so this is not a live region.
 export default function CategoryCounts({
@@ -69,6 +70,7 @@ export default function CategoryCounts({
     <ul
       class={clsx("category-counts", lines && "category-counts-lines")}
       role="list"
+      data-drawer-rest
     >
       <li class="category-count category-count-heading" data-drawer-peek>
         <span class="category-count-label" id={titleId}>

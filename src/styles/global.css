@@ -121,6 +121,16 @@
   @apply flex gap-2 py-1.5 text-io-base;
 }
 
+/* The dot of a row: round, 20px. It is at the top of the row, and its centre
+   is on the centre of the first line of the text: the space that a line is
+   higher than the dot goes half above the dot (1lh is the height of one line).
+   A text can have more lines: the dot then stays with the first line. The
+   rows of the table and the rows of the counts share it. */
+@utility list-row-dot {
+  --dot-size: calc(var(--spacing) * 5); /* 20px */
+  @apply mt-[calc((1lh-var(--dot-size))/2)] size-(--dot-size) shrink-0 self-start rounded-full;
+}
+
 /* The look of a control under the pointer: a light tint over its ground. The
    tint is a second layer of the background, so the ground keeps its colour
    below it, and the rule is the same on each ground. On a dark control (one
@@ -496,9 +506,11 @@
     /* The half detent: the header of the list with its counts, and no more.
        The sheet thus rests at the end of the counts, before the section
        "Showing": 20px for the grabber and the space below it, and five rows of
-       32px. One fixed value for the list and for an open organisation: the
-       sheet does not move when the content changes. */
-    --drawer-half: 11.25rem; /* 180px */
+       32px. When a label of the counts has two lines, the counts are higher:
+       the Drawer measures them (--drawer-rest), and the detent is the larger
+       of the two values. One value for the list and for an open
+       organisation: the sheet does not move when the content changes. */
+    --drawer-half: max(11.25rem, var(--drawer-rest, 0px)); /* 180px or more */
 
     /* the page overlay is pointer-events-none — re-enable, like .nav */
     @apply pointer-events-auto;
@@ -623,10 +635,9 @@
   /* How many organisations a list shows, of how many (Figma
      "CategoryCounts"): a heading row, then one row for each category. */
   .category-counts {
-    /* The labels stay on one line, so the natural width of a row is the full
-       label (about 390px). Without the containment, that width would be the
-       smallest width of the drawer, and the drawer would be wider than a
-       small phone. */
+    /* The natural width of a row is its full label on one line (about
+       390px). Without the containment, that width would go into the width of
+       the drawer, and the drawer could be wider than a small phone. */
     @apply w-full contain-inline-size;
 
     /* the option "lines" (Figma property lines): a line under each row, from
@@ -642,9 +653,10 @@
      "CategoryCounts/Item"): the dot of the category, the label, and the two
      numbers at the right. The box of a table row, with the side space of the
      drawer. The label and the numbers stand on one baseline: their two fonts
-     have different heights, so a centred row would put them 2px apart. The
-     dot is in the middle of the row. This one rule holds the sizes of all
-     rows. */
+     have different heights, so a centred row would put them 2px apart. A
+     label can have two lines, as a name in the table: the dot and the
+     numbers then stay with the first line. This one rule holds the sizes of
+     all rows. */
   .category-count {
     @apply list-row items-baseline px-(--drawer-inset);
     @apply font-normal text-io-neutral-950;
@@ -654,18 +666,17 @@
       @apply font-bold;
     }
 
-    /* The label takes the free width, so the numbers are at the right. It
-       stays on one line: on a narrow phone the longest label ends with an
-       ellipsis. All rows thus keep one height, and with them the header and
-       the place where the sheet rests. The full label is in the text of the
-       page (for a screen reader and for the search), and in the filter
-       chips */
+    /* The label takes the free width, so the numbers are at the right. A
+       label that is too long for one line (a French label in the panel, more
+       labels on a narrow phone) goes on two lines, as a name in the table
+       below. The row and the header are then higher, and the place where
+       the sheet rests follows (see --drawer-half) */
     .category-count-label {
-      @apply min-w-0 grow truncate;
+      @apply min-w-0 grow wrap-break-word;
     }
 
     .category-counts-dot {
-      @apply size-5 shrink-0 self-center rounded-full bg-io-neutral-950/75;
+      @apply list-row-dot bg-io-neutral-950/75;
 
       &[data-category="pr"] {
         @apply bg-io-pr-500;
@@ -1151,13 +1162,9 @@
     }
 
     .table-item-dot {
-      /* The dot is at the top of the row, and its centre is on the centre of
-         the first line of the name: the space that a line is higher than the
-         dot goes half above the dot (1lh is the height of one line). */
-      --dot-size: calc(var(--spacing) * 5); /* 20px */
-      @apply mt-[calc((1lh-var(--dot-size))/2)] self-start;
+      @apply list-row-dot;
       /* Figma map-node at 75%; categoryless organisations get the dark dot */
-      @apply size-(--dot-size) shrink-0 rounded-full bg-io-neutral-950/75;
+      @apply bg-io-neutral-950/75;
 
       &[data-category="pr"] {
         @apply bg-io-pr-500/75;
