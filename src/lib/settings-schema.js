@@ -539,6 +539,17 @@ export const SETTINGS_SCHEMA = [
   },
   {
     group: "markers",
+    key: "regroupFade",
+    label: "Change of the groups: fade time",
+    hint: "When a camera move ends at another zoom level, the groups of the markers change one time. The old and the new markers cross-fade in this time, in milliseconds. 0: no fade.",
+    type: "number",
+    valueType: "int",
+    min: 0,
+    max: 600,
+    step: 10,
+  },
+  {
+    group: "markers",
     key: "tipMaxRows",
     label: "Rows in the hover card",
     hint: "The number of organisations that the hover card of a marker shows before “+ N more”.",

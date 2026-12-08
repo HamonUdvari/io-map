@@ -144,6 +144,10 @@ export default function MapCanvas({
       ...hostSize(),
       tileHref: tonedTileHref,
       baseZoom: BOUNDS_PARAMS.baseZoom,
+      // a camera move stays between the zoom levels of its two ends: "Zoom
+      // to results" at one level is a pan, and no move goes below the
+      // zoom-out stop (the zoom curve of d3 zooms out in the middle)
+      directFlights: true,
     });
     hostEl.append(map.node);
     map.node.style.height = "100%"; // factory wrapper div must fill .map so the svg's 100% resolves

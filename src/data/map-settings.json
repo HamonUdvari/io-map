@@ -11,6 +11,7 @@
     "collideGap": 2,
     "dotRadius": 5,
     "jitterRadius": 10,
+    "regroupFade": 150,
     "tipMaxRows": 8
   },
   "markerStyle": {

@@ -42,6 +42,8 @@ import {
 //   jitterRadius: px spread cloud for organisations sharing one address; with
 //     collide it is only where the dots start
 //   tipMaxRows: hover-tip member rows before "+ N more"
+//   regroupFade: ms of the cross-fade when the groups change at the end of a
+//     camera move (regroupFade below); 0 = no fade
 const tuned = SETTINGS.markers;
 
 // The fixed values of the marker behaviour. The address of the page cannot
@@ -155,6 +157,8 @@ const nearestMarker = (svgNode, event, radius) => {
   let best = null;
   let bestDist = radius;
   for (const el of svgNode.querySelectorAll("g.cluster, circle.org")) {
+    // not a copy of an old marker that fades out (regroupFade)
+    if (el.closest(".layer-leaving") != null) continue;
     const r = el.getBoundingClientRect();
     const dist =
       Math.hypot(
@@ -510,10 +514,13 @@ export function attachMarkers(
     void highlight?.value;
     void visibleChanged?.value;
     if (currentCtx == null) return;
+    // the same groups as the markers below: during a camera move of the
+    // code they are the groups of its start (groupZoom)
     const camera = {
       zoomLevel: map.zoomLevel(),
       bbox: map.bbox(),
       project: map.project,
+      flight: map.flight(),
     };
     drawFront(map.overlay, viewOf(camera, currentCtx), currentCtx);
   });
@@ -717,12 +724,33 @@ const layer = (g, name) =>
     .data([null])
     .join((enter) => enter.append("g").attr("class", `layer-${name}`));
 
+// The zoom level that the groups follow. The groups belong to whole levels:
+// level 12 has other clusters than level 11.
+//
+// During a camera move of the code (camera.flight: "Zoom to results", a zoom
+// button, a click on a cluster, the centre on an organisation) the groups
+// stay as they are at the start of the move. The markers only move. The
+// groups are made again one time, when the camera is at rest (the map draws
+// one last time with no flight). Without this rule the groups change at each
+// whole level that a move crosses, in the middle of the movement.
+//
+// The user moves the camera with the wheel or with the fingers: there is no
+// flight, and the groups follow the zoom at once.
+//
+// LEVEL_EPS: a camera at a whole level can be a hair below it after the
+// arithmetic of a move (11.999999999). That is still the level 12.
+const LEVEL_EPS = 1e-9;
+const groupZoom = (camera) =>
+  (camera.flight != null ? camera.flight.from : camera.zoomLevel) + LEVEL_EPS;
+
 // What a draw needs from the camera: the zoom level and its layout, the
 // clusters in the view, the dots of the level, and the place of each marker
 // on the canvas.
-function viewOf({ zoomLevel, bbox, project }, ctx) {
-  const clustered = zoomLevel < tuned.spreadAtZoom;
-  const z = Math.max(0, Math.floor(zoomLevel));
+function viewOf(camera, ctx) {
+  const { bbox, project } = camera;
+  const zoom = groupZoom(camera);
+  const clustered = zoom < tuned.spreadAtZoom;
+  const z = Math.max(0, Math.floor(zoom));
   const { offsets, reach } = levelLayout(ctx, z);
   // The clusters to draw: the ones in the view, with a margin. A marker is
   // drawn at its true place plus its offset, so the margin also holds the
@@ -858,8 +886,80 @@ const selectedTest = (ctx, view) => {
   };
 };
 
+// The groups change while the camera is at rest: this is the end of a camera
+// move of the code (see groupZoom). The old markers and the new ones then
+// cross-fade: copies of the old markers fade out, and the new markers fade
+// in. The change is thus one calm step, not a jump.
+// - A marker that is the same before and after (an organisation outside a
+//   cluster, a pinned dot) does not fade: it would flicker.
+// - The copies take no pointer and are not in the layers of the markers, so
+//   no other code finds them.
+// - The time is a setting (regroupFade; 0: no fade). Reduced motion: no fade.
+// - While the user moves the camera, the groups change at once: a copy would
+//   stay behind the map.
+// Call it before the markers are drawn again. It gives null (no fade), or the
+// function to call after they are drawn.
+const SVG_NS = "http://www.w3.org/2000/svg";
+const calm =
+  typeof matchMedia !== "undefined"
+    ? matchMedia("(prefers-reduced-motion: reduce)")
+    : null;
+const LIVE_MARKERS =
+  ":scope > g.layer-clusters > g.cluster, :scope > g.layer-dots > circle.org";
+// one name for a marker of the two layers: the same marker has the same name
+const liveKey = (el) => {
+  const datum = el.__data__;
+  if (datum == null) return null;
+  return datum.properties != null
+    ? `group ${markerKey(datum)}`
+    : `dot ${datum.d.uniqueName}`;
+};
+function regroupFade(g, view, camera, ctx) {
+  // the dots of all levels from spreadAtZoom are one state: no group changes
+  const level = view.clustered ? `clusters ${view.z}` : "dots";
+  const before = ctx.groupLevel;
+  ctx.groupLevel = level;
+  if (before == null || before === level) return null;
+  const ms = tuned.regroupFade;
+  if (camera.moving || !(ms > 0) || calm?.matches) return null;
+  const root = g.node();
+  if (typeof root.animate !== "function") return null;
+  // the old markers, as they are now
+  const old = new Map();
+  for (const el of root.querySelectorAll(LIVE_MARKERS))
+    old.set(liveKey(el), el.cloneNode(true));
+  return () => {
+    for (const rest of root.querySelectorAll(":scope > g.layer-leaving"))
+      rest.remove();
+    const timing = { duration: ms, easing: "ease-out" };
+    const now = new Set();
+    for (const el of root.querySelectorAll(LIVE_MARKERS)) {
+      const key = liveKey(el);
+      now.add(key);
+      // a new marker fades in
+      if (!old.has(key)) el.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+    }
+    const leaving = document.createElementNS(SVG_NS, "g");
+    leaving.setAttribute("class", "layer-leaving");
+    leaving.setAttribute("pointer-events", "none");
+    leaving.setAttribute("aria-hidden", "true");
+    for (const [key, copy] of old) if (!now.has(key)) leaving.append(copy);
+    if (leaving.childNodes.length === 0) return;
+    // above the live markers, below the veil and the markers in front
+    root.insertBefore(leaving, root.querySelector(":scope > g.layer-veil"));
+    const gone = () => leaving.remove();
+    leaving
+      .animate([{ opacity: 1 }, { opacity: 0 }], {
+        ...timing,
+        fill: "forwards",
+      })
+      .finished.then(gone, gone);
+  };
+}
+
 function draw(g, camera, ctx) {
   const view = viewOf(camera, ctx);
+  const fade = regroupFade(g, view, camera, ctx);
   const isSelected = selectedTest(ctx, view);
   joinClusters(layer(g, "clusters"), view.clusters, view, ctx, (c) =>
     isSelected.cluster(c) ? "marker-selected" : "",
@@ -867,6 +967,7 @@ function draw(g, camera, ctx) {
   joinDots(layer(g, "dots"), view.dots, view, ctx, (o) =>
     isSelected.dot(o) ? "marker-selected" : "",
   );
+  fade?.();
   // the camera moved: the veil and the markers in front follow
   drawFront(g, view, ctx);
 }

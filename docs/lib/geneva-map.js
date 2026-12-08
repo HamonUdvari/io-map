@@ -81,10 +81,33 @@ function wmtsLayer({label, id, ext, time, shownYear, times, maxZoom = 18}) {
 // The tile level for a view of scale `k` (the level that d3-tile takes).
 const tileLevel = (k) => Math.round(Math.max(Math.log2(k / 256), 0));
 
+// A path for a camera move whose zoom stays between the zoom of its two ends.
+// The zoom curve of d3 (van Wijk and Nuij) zooms out in the middle of a move
+// and in again, to show the way. A move between two places at one zoom level
+// thus goes below that level for its whole time. In a small area the dip is
+// too small to see (0.006 of a level for 300px), but it is a lower level: an
+// overlay that groups its markers by whole levels shows other groups during
+// the move, and the camera is below a zoom-out stop for that time.
+// Here the place follows the curve of d3 and the zoom does not leave the
+// range of the two ends: a move at one level is a pan, and no move goes
+// lower than its lower end.
+function directZoom(a, b) {
+  const curve = d3.interpolateZoom(a, b);
+  const lo = Math.min(a[2], b[2]);
+  const hi = Math.max(a[2], b[2]);
+  const direct = t => {
+    const view = curve(t);
+    view[2] = Math.max(lo, Math.min(hi, view[2]));
+    return view;
+  };
+  direct.duration = curve.duration;
+  return direct;
+}
+
 /** @param {{width?: number, height?: number, center?: number[], zoom?: number,
  *  minZoom?: number, maxZoom?: number, bw?: boolean, extent?: number[] | null,
  *  transform?: any, tileHref?: ((url: string) => Promise<string>) | null,
- *  tileFade?: number, baseZoom?: number | null}} [options] */
+ *  tileFade?: number, baseZoom?: number | null, directFlights?: boolean}} [options] */
 export function createGenevaMap({
   width = 928,
   height = 500,
@@ -97,9 +120,12 @@ export function createGenevaMap({
   transform = null,  // optional initial transform (pass a zoomState holder's value)
   tileHref = null,   // optional async url -> displayed href (e.g. tone baked into tiles)
   tileFade = TILE_FADE, // ms fade-in per tile; 0 = paint the instant a tile is ready
-  baseZoom = null    // optional (needs `extent`): keep the whole extent loaded at this coarse
+  baseZoom = null,   // optional (needs `extent`): keep the whole extent loaded at this coarse
                      // zoom under everything, so a view that grows (zoom-out, fly-to) never
                      // shows an empty area while its own tiles load
+  directFlights = false // optional: a camera move (flyTo, zoomBy, a double click) keeps its zoom
+                     // between the zoom of its two ends (directZoom above). Default: the zoom
+                     // curve of d3, which zooms out in the middle of a move
 } = {}) {
   const node = document.createElement("div");
   node.style.position = "relative";
@@ -153,6 +179,12 @@ export function createGenevaMap({
   let layerSeq = 0;      // bumped per effective layer change; paint order = (seq, z)
   let currentKey = null; // the level the live view targets — the only one allowed to prune
   let zooming = false;   // true during a gesture or flyTo — pruning is deferred
+  // A camera move that the code started (flyTo, zoomBy, setViewRect), while it
+  // runs: the zoom levels of its two ends, {from, to}. null: the camera is at
+  // rest, or the user moves it. The overlay gets it (helpers().flight): it can
+  // keep its groups during the move and make them again one time at the end.
+  let flight = null;
+  let nextFlight = null; // the move that the next transition makes
   let overlayDraw = null;
   let renderCb = null;
   let layerReadyCb = null;
@@ -322,7 +354,9 @@ export function createGenevaMap({
       project: ll => current.apply(unit(ll)),
       invert,
       bbox: [w, s, e, n],
-      tooltip
+      tooltip,
+      moving: zooming,
+      flight
     };
   }
 
@@ -349,10 +383,14 @@ export function createGenevaMap({
       .clickDistance(4) // hand drift on a click must not suppress overlay click handlers
       .scaleExtent([256 * 2 ** minZoom, 256 * 2 ** maxZoom])
       .extent(viewExtent())
-      .on("start", () => { zooming = true; })
+      // a transition of the code has no source event; a gesture of the user has one,
+      // and it stops a move that did not start yet
+      .on("start", ({sourceEvent}) => { zooming = true; flight = sourceEvent == null ? nextFlight : null; nextFlight = null; })
       .on("zoom", ({transform: t}) => render(t))
-      .on("end", () => { zooming = false; render(current); }); // settle: the covered level prunes the stack
+      .on("end", () => { zooming = false; flight = null; render(current); }); // settle: the covered level prunes the stack
   if (extent) zoomBehavior.translateExtent(unitTranslateExtent(extent));
+  if (directFlights) zoomBehavior.interpolate(directZoom);
+  const levelOf = k => Math.log2(k / 256);
 
   // d3 applies the scale/translate extents to gestures only. Programmatic
   // transforms (flyTo, resize, the initial view) go through this, so they obey
@@ -430,8 +468,10 @@ export function createGenevaMap({
       zoomBehavior.extent(viewExtent());
       const t = clamp(current);
       if (t.x === current.x && t.y === current.y && t.k === current.k) return;
-      if (duration > 0) svg.transition().duration(duration).call(zoomBehavior.transform, t);
-      else svg.call(zoomBehavior.transform, t);
+      if (duration > 0) {
+        nextFlight = {from: levelOf(current.k), to: levelOf(t.k)};
+        svg.transition().duration(duration).call(zoomBehavior.transform, t);
+      } else svg.call(zoomBehavior.transform, t);
     },
     setOverlay(drawFn) {
       overlayDraw = drawFn;
@@ -450,6 +490,8 @@ export function createGenevaMap({
     // level out); goes through the zoom behavior, so scale/translate extents
     // apply and render() runs per frame.
     zoomBy(factor, {duration = 250} = {}) {
+      const [k0, k1] = zoomBehavior.scaleExtent();
+      nextFlight = {from: levelOf(current.k), to: levelOf(Math.max(k0, Math.min(k1, current.k * factor)))};
       svg.transition().duration(duration).call(zoomBehavior.scaleBy, factor);
     },
     flyTo(target, {duration = 1500} = {}) {
@@ -458,8 +500,11 @@ export function createGenevaMap({
         ? bboxTransform({bbox: target.bbox, pad: target.pad ?? 0.85, width, height, rect, wholeLevel: target.wholeLevel})
         : centerTransform({center: target.center, zoom: target.zoom ?? Math.log2(current.k / 256), width, height, rect}));
       ensureTiles(t); // prefetch: the destination's tiles cover every frame of the fly
+      nextFlight = {from: levelOf(current.k), to: levelOf(t.k)};
       svg.transition().duration(duration).call(zoomBehavior.transform, t);
     },
+    // the camera move of the code that runs now ({from, to} zoom levels), or null
+    flight: () => flight,
     project: ll => current.apply(unit(ll)),
     invert,
     zoomLevel: () => Math.log2(current.k / 256),
