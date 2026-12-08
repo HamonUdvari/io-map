@@ -4,6 +4,15 @@
   <script id="1" type="text/markdown">
     # Event Timeline
 
+    > **Archive.** This notebook is a study of v2. The site does not use it.
+    >
+    > The site does not use these parts of the notebook:
+    >
+    > - the dataset `data/io-map-v2.csv`;
+    > - the chart of all events (Observable Plot), with its colour legend and its red dots for entries without a source.
+    >
+    > The current version is the site: [https://hamonudvari.github.io/io-map/](https://hamonudvari.github.io/io-map/). The site reads `data/io-map-v3.csv`. It shows the events of one organisation in the information box. No v3 notebook is about this topic.
+
     Every change recorded in the dataset, as one circle per event: years on the x axis, organisations on the y axis. Hover a circle for the event name (and the dataset's note, when there is one). Each organisation also gets a **first mention** point at its first appearance in the data (the dataset lists organisations yearly; the first listing usually carries no event), and a darker line spanning each active period — from first mention to closure, restarting if the organisation reopens.
 
     Labels use the dataset's canonical `nameEN` — the sheet keeps one name per organisation, with renames recorded as `nameChange` events (e.g. Ireland's 1937 *"Eire / Ireland"*).

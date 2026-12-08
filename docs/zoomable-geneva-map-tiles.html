@@ -4,7 +4,14 @@
   <script id="1" type="text/markdown">
     # Zoomable Geneva Map Tiles
 
-    <aside>Part of the v1 proof of concept — see <a href="./io-map-v2">io-map v2</a> for the current version.</aside>
+    > **Archive.** This notebook is a part of the proof of concept of v1. The site does not use it.
+    >
+    > The site does not use these parts of the notebook:
+    >
+    > - the seven tile sources in the menu (CartoDB, Stamen, OpenStreetMap, Wikimedia);
+    > - the tile code of this notebook: the site has other code for d3-tile and d3-zoom (`lib/geneva-map.js`).
+    >
+    > The current version is the site: [https://hamonudvari.github.io/io-map/](https://hamonudvari.github.io/io-map/). The basemap of the site is from swisstopo and changes with the year: see [v3 Basemap](./v3-basemap). For the tile loading of the site, see [v3 Smooth Tile Loading](./v3-tile-loading).
 
     This notebook combines [d3-tile](https://github.com/d3/d3-tile) for displaying raster map tiles and [d3-zoom](https://github.com/d3/d3-zoom) for panning and zooming. Note that unlike dedicated libraries for slippy maps such as [Leaflet](https://observablehq.com/@mbostock/hello-leaflet), d3-tile relies on the browser for caching and queueing, and thus you may see more flickering as tiles load.
   </script>

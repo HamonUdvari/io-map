@@ -4,6 +4,15 @@
   <script id="1" type="text/markdown">
     # InfoBox Content Explorer
 
+    > **Archive.** This notebook is a study of v2. The site does not use it.
+    >
+    > The site does not use these parts of the notebook:
+    >
+    > - the dataset `data/io-map-v2.csv`, and the numbers in the text: they are from this dataset;
+    > - the plain box (`infoboxCard`), the field inventory and the contact sheet: they are tools for the design of the information box.
+    >
+    > The current version is the site: [https://hamonudvari.github.io/io-map/](https://hamonudvari.github.io/io-map/). The site reads `data/io-map-v3.csv`. The information box of the site has its own code: `src/lib/org-info.js` and `src/components/InfoBox.tsx`. No v3 notebook is about this topic.
+
     Design aid for the InfoBox ([#1](https://github.com/HamonUdvari/io-map/issues/1), [#2](https://github.com/HamonUdvari/io-map/issues/2)): browse every organisation, see exactly what content the InfoBox must hold, and stress-test the layout against the extremes — from Botswana (one row, four fields) to Greece (83 rows, 36 events, 15 addresses, ~1 kB of notes).
 
     Field order per the partners' spec (10 June 2026 email): name EN/FR; *(NGOs)* sub-organisations with affiliation; `addressInfoboxDisplay` **or else** `addressOSM`; location/building; *(PRs)* representative; notes; sources. Plus the open question of representing changes over years — prototyped here as a decadal event strip.
