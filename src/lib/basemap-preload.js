@@ -46,9 +46,9 @@ export const PRELOAD_PARAMS = {
 // mirrors public/sw.js — the Cache Storage bucket the service worker fills
 const TILE_CACHE = "io-map-tiles-v1";
 
-// Every year the basemap actually changes: Zeitreise editions until the
-// national map has Geneva coverage, then the pk25 editions — the same rule
-// basemapForYear applies.
+// Every year the basemap actually changes: the editions of the Siegfried map
+// until the national map has Geneva coverage, then the pk25 editions — the
+// same rule basemapForYear applies.
 function basemapTimes({ editions, layersData }) {
   const pk25 = layersData["ch.swisstopo.pixelkarte-farbe-pk25.noscale"];
   return [
@@ -74,10 +74,13 @@ const minTileZoom = (map) => Math.round(map.minZoomLevel());
 
 // the tiles covering the CURRENT viewport — the same d3-tile math the
 // factory renders with; `factor` rescales around the viewport center
-// (2 = one zoom level in, 0.5 = one out)
-function viewportTiles(map, factor = 1) {
+// (2 = one zoom level in, 0.5 = one out). Past the last level of the layer
+// (`maxZoom`, the Siegfried map: 17) the map shows the tiles of that level,
+// enlarged: these are the tiles to warm.
+function viewportTiles(map, factor = 1, maxZoom = PRELOAD_PARAMS.maxZoom) {
   const { width, height } = map.svg.node().viewBox.baseVal;
   const t = map.transform();
+  const level = Math.round(Math.max(Math.log2((t.k * factor) / 256), 0));
   const tiles = d3tile()
     .extent([
       [0, 0],
@@ -85,13 +88,14 @@ function viewportTiles(map, factor = 1) {
     ])
     .tileSize(256)
     .clampX(false)
+    .zoomDelta(Math.min(0, Math.min(maxZoom, PRELOAD_PARAMS.maxZoom) - level))
     .scale(t.k * factor)
     .translate([
       width / 2 - (width / 2 - t.x) * factor,
       height / 2 - (height / 2 - t.y) * factor,
     ])();
   const z = tiles.length > 0 ? tiles[0][2] : -1;
-  if (z < minTileZoom(map) || z > PRELOAD_PARAMS.maxZoom) return [];
+  if (z < minTileZoom(map)) return [];
   return tiles;
 }
 
@@ -181,18 +185,23 @@ export function preloadBasemaps(map, year, { editions, layersData }) {
   //    the on-screen tiles too — on the FIRST visit they were displayed
   //    before the service worker took control, so nothing cached them
   const current = layerFor(at);
-  push(current, viewportTiles(map, 2), true);
-  push(current, viewportTiles(map, 0.5), true);
-  push(current, viewportTiles(map), false);
+  push(current, viewportTiles(map, 2, current.maxZoom), true);
+  push(current, viewportTiles(map, 0.5, current.maxZoom), true);
+  push(current, viewportTiles(map, 1, current.maxZoom), false);
 
   // 2. other editions at the current viewport, nearest year first; the
   //    nearest few pre-bake, the rest fill the tile cache
-  const tiles = viewportTiles(map);
-  outward
-    .slice(1)
-    .forEach((y, i) =>
-      push(layerFor(y), tiles, i < PRELOAD_PARAMS.prebakeNeighbors * 2),
+  const tilesFor = new Map(); // last level of a layer -> the tiles in view
+  outward.slice(1).forEach((y, i) => {
+    const layer = layerFor(y);
+    if (!tilesFor.has(layer.maxZoom))
+      tilesFor.set(layer.maxZoom, viewportTiles(map, 1, layer.maxZoom));
+    push(
+      layer,
+      tilesFor.get(layer.maxZoom),
+      i < PRELOAD_PARAMS.prebakeNeighbors * 2,
     );
+  });
 
   // 3. everything, eventually: the whole points area for every edition,
   //    shallow zooms first (broad coverage before detail)

@@ -8,7 +8,7 @@ import { presentIn } from "./orgs.js";
 import { SETTINGS } from "./settings.js";
 import { basemapForYear } from "../../docs/lib/geneva-map.js";
 import { groupByCoordinate, stackOffsets } from "../../docs/lib/io-data.js";
-import editions from "../../docs/data/zeitreise-editions.json";
+import editions from "../../docs/data/siegfried-editions.json";
 import layersData from "../../docs/data/swisstopo-layers.json";
 
 // Every knob of the export. Sizes are in output px (3600 px = 12 in at 300 dpi).
@@ -135,10 +135,13 @@ const toDataUrl = (blob) =>
 // colours and once in the site's dark tone (tile-tone.js, same math).
 async function renderBasemap(year, geometry, size, onProgress) {
   const layer = basemapForYear(year, { editions, layersData });
-  // the next finer tile level, scaled down; a frame within 1 % of a level uses it as is
-  const tileZoom = geometry.exact
-    ? geometry.zoom
-    : Math.min(18, Math.ceil(geometry.zoom - 0.01));
+  // the next finer tile level, scaled down; a frame within 1 % of a level uses it as is.
+  // Not past the last level of the layer: its tiles are then enlarged.
+  const tileZoom = Math.min(
+    layer.maxZoom,
+    geometry.exact ? geometry.zoom : Math.ceil(geometry.zoom - 0.01),
+  );
+  const exact = geometry.exact && tileZoom === geometry.zoom;
   const scale = 2 ** (geometry.zoom - tileZoom);
   const tilePx = 256 * scale;
   const x0 = Math.floor(geometry.left / tilePx);
@@ -150,6 +153,13 @@ async function renderBasemap(year, geometry, size, onProgress) {
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.imageSmoothingQuality = "high";
+  // The Siegfried map has transparent tiles where no sheet exists. Such an
+  // area is empty paper: white in the original colours, the ground tone in
+  // the dark picture (as on the site, tile-tone.js).
+  if (layer.ext === "png") {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, size, size);
+  }
 
   const tiles = [];
   for (let x = x0; x <= x1; x++)
@@ -164,7 +174,7 @@ async function renderBasemap(year, geometry, size, onProgress) {
         if (!response.ok) throw new Error(`tile ${response.status}`);
         const bitmap = await createImageBitmap(await response.blob());
         // at an exact level: pixel for pixel, on whole pixels
-        if (geometry.exact)
+        if (exact)
           ctx.drawImage(
             bitmap,
             x * 256 - geometry.left,
@@ -181,7 +191,9 @@ async function renderBasemap(year, geometry, size, onProgress) {
           );
         bitmap.close();
       } catch {
-        missing++; // outside the layer's coverage: stays transparent
+        // a tile that did not load: transparent in the national map, empty
+        // paper in the Siegfried map. The count goes to the result.
+        missing++;
       }
       onProgress?.(++done, (x1 - x0 + 1) * (y1 - y0 + 1));
     }

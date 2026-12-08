@@ -58,6 +58,6 @@ Running list of data questions and assumptions to verify, mostly findings from i
 ## Site / infrastructure
 
 - [ ] Stamen/Stadia tile options in the v1 PoC notebooks 403 on the public site (issue #10).
-- [ ] swisstopo Zeitreise has no SLA (best effort) — fine for research; have the OSM fallback for demos.
-- [ ] `docs/data/zeitreise-editions.json` + `swisstopo-layers.json` are Geneva-probed snapshots;
-      re-run `make zeitreise-editions` / `make swisstopo-layers` if swisstopo republishes series.
+- [ ] The swisstopo tile service has no SLA (best effort) — fine for research; have the OSM fallback for demos.
+- [ ] `docs/data/siegfried-editions.json` + `swisstopo-layers.json` are Geneva-probed snapshots;
+      re-run `make siegfried-editions` / `make swisstopo-layers` if swisstopo republishes series.

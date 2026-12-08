@@ -5,14 +5,16 @@
     # v3 — Basemap
 
     **The basemap all v3 maps use.** Two swisstopo layers combined, switching automatically
-    by historical availability: the [Zeitreise](https://www.swisstopo.admin.ch/en/journey-through-time-maps)
-    map editions until the national map 1:25,000 gets its first Geneva sheet (1956), the
-    national map from then on. Black &amp; white is the default rendering; year changes
+    by historical availability: the editions of the Siegfried map (the detailed sheets
+    1:25,000 of their time) until the national map 1:25,000 gets its first Geneva sheet
+    (1956), the national map from then on. The Siegfried layer shows only its own sheets:
+    a place with no sheet stays empty. Its last edition is 1949, so the years 1950 to 1955
+    show that edition. Black &amp; white is the default rendering; year changes
     crossfade with the same retained-pyramid machinery as zooming (see the
     [Smooth Tile Loading](./v3-tile-loading) notebook).
   </script>
   <script id="2" type="module">
-    const year = view(Inputs.range([1844, 2026], {value: 1920, step: 1, label: "Year"}));
+    const year = view(Inputs.range([editions[0], 2026], {value: 1920, step: 1, label: "Year"}));
   </script>
   <script id="3" type="module">
     const bw = view(Inputs.toggle({label: "Black & white", value: true}));
@@ -45,8 +47,8 @@
     cache.
   </script>
   <script id="8" type="module" pinned>
-    // Years the Zeitreise composite actually changed around Geneva (via `make zeitreise-editions`).
-    const editions = FileAttachment("data/zeitreise-editions.json").json();
+    // Years the Siegfried map actually changed around Geneva (via `make siegfried-editions`).
+    const editions = FileAttachment("data/siegfried-editions.json").json();
   </script>
   <script id="9" type="module" pinned>
     // Verified per-layer Geneva timestamps (via `make swisstopo-layers`).
@@ -59,7 +61,7 @@
   </script>
   <script id="11" type="text/markdown">
     Basemap © [swisstopo](https://www.swisstopo.admin.ch/) — layers
-    `ch.swisstopo.zeitreihen` and `ch.swisstopo.pixelkarte-farbe-pk25.noscale`
+    `ch.swisstopo.hiks-siegfried` and `ch.swisstopo.pixelkarte-farbe-pk25.noscale`
     ([open government data](https://www.geo.admin.ch/en/general-terms-of-use-fsdi), attribution required).
   </script>
 </notebook>

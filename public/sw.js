@@ -12,6 +12,10 @@
 // (basemap-preload.js mirrors it to skip already-cached URLs).
 const TILE_CACHE = "io-map-tiles-v1";
 const TILE_HOSTS = ["wmts.geo.admin.ch"];
+// The layers that the site does not request any more (issue #97). Their
+// tiles would stay in the cache for good and take the place of new tiles:
+// a new version of this worker removes them one time.
+const RETIRED_LAYERS = ["ch.swisstopo.zeitreihen"];
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -21,6 +25,10 @@ self.addEventListener("activate", (event) => {
       for (const key of await caches.keys())
         if (key.startsWith("io-map-tiles-") && key !== TILE_CACHE)
           await caches.delete(key);
+      const cache = await caches.open(TILE_CACHE);
+      for (const request of await cache.keys())
+        if (RETIRED_LAYERS.some((id) => request.url.includes(`/${id}/`)))
+          await cache.delete(request);
       await self.clients.claim(); // intercept from the first visit on
     })(),
   );

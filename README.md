@@ -178,7 +178,7 @@ npm run notebooks:preview   # live preview at http://localhost:5173
 
 The shared map system for all maps going forward lives in `docs/lib/`:
 
-* `docs/lib/geneva-map.js` – map factory: auto-switching swisstopo basemap (Zeitreise editions until the national map 1:25,000 starts in 1956) + a retained tile pyramid, so zooming, panning and year changes crossfade instead of flashing; B/W by default
+* `docs/lib/geneva-map.js` – map factory: auto-switching swisstopo basemap (Siegfried map editions until the national map 1:25,000 starts in 1956) + a retained tile pyramid, so zooming, panning and year changes crossfade instead of flashing; B/W by default
 * `docs/lib/io-data.js` – dataset join/dedup (extracted from io-map-v2), haversine distances, coordinate stacks, deterministic spread offsets
 
 Demo notebooks, one feature each:
