@@ -1277,7 +1277,8 @@
   }
 
   /* Table / popover rows (Figma “Table - Popover”): striped list of
-     dot + name + optional right-side info (distance, relation, …) */
+     dot + name + optional right-side info (a distance). A row can also have
+     a status line below its name ("not on the map in 1930"). */
   .table-list {
     @apply w-full;
   }
@@ -1351,8 +1352,27 @@
       }
     }
 
+    /* The text part of a row, beside the dot: the name, and below it the
+       status line when the row has one (issue #102). It is a column, so the
+       status has its own line. The part takes the free width of the row,
+       and it can be narrower than a long word (min-w-0): the name wraps
+       inside it. Its baseline is the baseline of the first line of the
+       name, so the dot, the info at the right and the pin stand on that
+       line, as before. */
+    .table-item-text {
+      @apply flex min-w-0 grow flex-col;
+    }
+
     .table-item-name {
-      @apply grow [word-break:break-word];
+      @apply [word-break:break-word];
+    }
+
+    /* The status of a row ("not on the map in 1930"): always on its own line
+       below the name, with its left edge at the left edge of the name. A
+       reader finds it in the same place in each row, and the name has the
+       full width. It has the small text size of the info at the right. */
+    .table-item-status {
+      @apply text-io-sm [word-break:break-word];
     }
 
     /* rows with a pin toggle: the clickable part moves into this element */

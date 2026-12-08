@@ -22,6 +22,10 @@ const meta = {
       control: "select",
       options: ["pr", "ngo", "io", "special", undefined],
     },
+    // the two texts beside the name: a sentence below it, a short info at
+    // its right
+    status: { control: "text" },
+    right: { control: "text" },
   },
 } satisfies Meta<typeof TableItem>;
 
@@ -107,19 +111,36 @@ export const LongestName: Story = {
   ),
 };
 
-// The row with the least room for its name: the longest name, the longest
-// text at the right ("not on the map in 2026") and a pin. The name and the
-// text at the right share the first line.
+// The longest name with the status ("not on the map in 2026") and a pin. The
+// status is on its own line below the name, so the name has the full width
+// of the row (issue #102).
 export const LongestNameWithInfoAndPin: Story = {
+  // the story keeps its first identifier; the text is the status now
+  name: "Longest Name With Status And Pin",
   args: fromData,
   parameters: noControls,
   render: () => (
     <TableItem
       {...tableRow(inLanguage(LONGEST_NAME))}
-      right={t("notOnMap", { year: 2026 })}
+      status={t("notOnMap", { year: 2026 })}
       pinned
       onClick={() => {}}
       onTogglePin={() => {}}
+    />
+  ),
+};
+
+// The longest name with a short info at the right (a distance), as in the
+// list "Nearest organisations": the info stays on the first line, and the
+// name wraps beside it.
+export const LongestNameWithDistance: Story = {
+  args: fromData,
+  parameters: noControls,
+  render: () => (
+    <TableItem
+      {...tableRow(inLanguage(LONGEST_NAME))}
+      right="100 m"
+      onClick={() => {}}
     />
   ),
 };
@@ -139,7 +160,9 @@ export const SameAddress: Story = {
 };
 
 // A pinned organisation that is not on the map in the year, in the tab
-// "Pinned" of the list: no category colour, and the reason at the right.
+// "Pinned" of the list: no category colour, and the status on its own line
+// below the name, also for a short name. The status is in the same place in
+// each row, at the left edge of the name (issue #102).
 export const NotOnMap: Story = {
   args: fromData,
   parameters: noControls,
@@ -150,7 +173,7 @@ export const NotOnMap: Story = {
       <TableItem
         id={id}
         name={name}
-        right={t("notOnMap", { year })}
+        status={t("notOnMap", { year })}
         pinned
         onClick={() => {}}
         onTogglePin={() => {}}

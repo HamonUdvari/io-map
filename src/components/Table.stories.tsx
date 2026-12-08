@@ -59,7 +59,8 @@ export const Interactive: StoryObj<{ year: number; distances: boolean }> = {
 // nothing), and each row has a pin. On a device with a pointer the pin shows
 // on the row under the pointer; a pinned row always shows it. The last row
 // is a pinned organisation that is not on the map in the year: its dot has
-// no category colour, and the row says "not on the map in 2025".
+// no category colour, and the row says "not on the map in 2025" on its own
+// line below the name.
 function Pinnable() {
   const year = 2025;
   const absent = tableRow({ ...STATUS_CASES.ended, year });
@@ -78,7 +79,7 @@ function Pinnable() {
             id: absent.id,
             name: absent.name,
             pinned: true,
-            right: t("notOnMap", { year }),
+            status: t("notOnMap", { year }),
           },
         ]
       : []),

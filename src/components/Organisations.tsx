@@ -247,7 +247,8 @@ export default function Organisations({
       // the identifier is not a name (it is English, and it can differ)
       name: orgNameIn(id, year.value),
       pinned: true,
-      right: t("notOnMap", { year: year.value }),
+      // the status of the row: its own line below the name (issue #102)
+      status: t("notOnMap", { year: year.value }),
     })),
   ];
   // Why the list has no rows; null when it has rows. The tab "In view" has
