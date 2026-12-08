@@ -1276,6 +1276,13 @@
        window while the text scrolls below it. */
     .about-header {
       @apply sticky top-0 z-10 flex min-h-(--about-bar) items-start bg-white px-(--page-px) py-(--page-py);
+
+      /* While the About text shows, the title is on: dark, as the selected
+         tab. The title thus reads as the switch of the About text. It is
+         light on the map and dark here, at the same place. */
+      .button {
+        @apply control-on;
+      }
     }
 
     /* The sections. A line above each one and a line at the end, from edge
