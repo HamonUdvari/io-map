@@ -92,6 +92,13 @@
   --control-height: calc(var(--spacing) * 10); /* 40px */
   --control-inset: calc(var(--spacing) * 3); /* 12px */
 
+  /* Desktop: the space below a line of controls of the navigation (to a
+     second line of controls, and to the panel). It is a little smaller than
+     the space between two controls on one line (8px): the controls are
+     round, and the long edges of two lines look farther apart than the round
+     ends of two controls side by side. */
+  --nav-gap-y: calc(var(--spacing) * 1.5); /* 6px */
+
   /* The controls in the drawer are smaller. One height for all of them: the
      name filter, the tabs, the buttons of a list, the pin and the close
      cross of an open organisation, and the chips "In this infobox". */
@@ -324,6 +331,9 @@
 
     @variant desktop {
       @apply grid-cols-[calc(var(--panel-width)+var(--page-px))_1fr_auto];
+      /* the panel starts one line gap below the title, at the height of a
+         second line of controls (.nav-controls) */
+      @apply pb-(--nav-gap-y);
       grid-template-areas: "title controls lang";
     }
 
@@ -342,12 +352,14 @@
        The box is one line high (the height of the controls): the second
        line hangs below the navigation, beside the panel, so the panel keeps
        its place. px-2 keeps the distance to the panel and to the language
-       button. */
+       button. The space between the two lines is the line gap
+       (--nav-gap-y), a little smaller than the space between two controls
+       on one line. */
     .nav-controls {
       @apply contents;
 
       @variant desktop {
-        @apply flex h-(--control-height) min-w-0 flex-wrap content-start items-start justify-center gap-2 px-2;
+        @apply flex h-(--control-height) min-w-0 flex-wrap content-start items-start justify-center gap-x-2 gap-y-(--nav-gap-y) px-2;
         grid-area: controls;
       }
     }
