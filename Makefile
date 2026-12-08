@@ -58,6 +58,11 @@ geocode-audit:
 siegfried-editions:
 	node scripts/siegfried-editions.js
 
+# Make the images of the site in public/meta/ (browser tab icon, home screen icons, image of a shared link)
+# from the colour of the Graduate Institute, the title of the site and the font
+site-images:
+	node scripts/site-images.js
+
 # Refresh the timestamps of the national map 1:25,000 that have Geneva coverage (the basemap from 1956)
 swisstopo-layers:
 	node scripts/swisstopo-layers.js
@@ -91,4 +96,4 @@ print-export:
 print-composite:
 	node scripts/export-print.js --composite-only --out "$(PRINT_OUT)"
 
-.PHONY: dl-maps data clean-data correct-data process-upload data-diff geocode geocode-retry geocode-audit siegfried-editions swisstopo-layers print-export print-composite
+.PHONY: dl-maps data clean-data correct-data process-upload data-diff geocode geocode-retry geocode-audit siegfried-editions swisstopo-layers site-images print-export print-composite

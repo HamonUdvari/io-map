@@ -79,7 +79,7 @@ Site information (issue #89): what the browser tab, search engines and shared li
   | `icon-512.png` | 512 × 512 | The same, large |
   | `share-image.png` | 1200 × 630 | Preview of a shared link |
 
-* The files in the repository are black placeholders until the real images are there.
+* The files in the repository come from `make site-images` (`scripts/site-images.js`): the browser tab icon is a round map marker in the colour of the Graduate Institute, and the other four have that colour as the ground, with the title of the site in the middle as the title button of the page. Run it again when the colour (`colorSpecial`), the title of the site or the font changes. A file that the team replaces in the CMS stays until the next run.
 * `src/components/Head.astro` writes all of it into each page. `src/lib/site-images.js` has the list of the images; the build stops if a file is missing, and warns if a file has another size. `src/pages/site.webmanifest.js` makes the web manifest.
 
 The About text (issue #80):
