@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { zoomIn, zoomOut, zoomToFit } from "../lib/state.js";
+import { cameraCan, zoomIn, zoomOut, zoomToFit } from "../lib/state.js";
 import Button from "./Button";
 import ZoomIcon from "./ZoomIcon";
 import { t } from "../lib/i18n.js";
@@ -14,16 +14,59 @@ import { t } from "../lib/i18n.js";
 // zoom out, zoom in, and "Zoom to results" (fit every visible marker).
 // Desktop-only visibility is layout's business (index.astro hides it below
 // desktop).
-export default function ZoomButtons({ class: className }: { class?: string }) {
+//
+// A button is disabled when its command cannot change the view: "Zoom out"
+// at the zoom-out stop, "Zoom in" at the deepest level, and "Zoom to results"
+// when the map already shows the view that the command goes to (or when the
+// filters let no organisation through). The map says so (cameraCan in
+// state.js); with no map on the page, all three are disabled. A story gives
+// the three states and the three commands itself.
+export default function ZoomButtons({
+  zoomOutDisabled = !cameraCan.value.out,
+  zoomInDisabled = !cameraCan.value.in,
+  zoomToResultsDisabled = !cameraCan.value.fit,
+  onZoomOut = zoomOut,
+  onZoomIn = zoomIn,
+  onZoomToResults = zoomToFit,
+  class: className,
+}: {
+  /** the map is at the zoom-out stop */
+  zoomOutDisabled?: boolean;
+  /** the map is at the deepest zoom level */
+  zoomInDisabled?: boolean;
+  /** the map already shows the view of "Zoom to results" */
+  zoomToResultsDisabled?: boolean;
+  onZoomOut?: () => void;
+  onZoomIn?: () => void;
+  onZoomToResults?: () => void;
+  class?: string;
+}) {
   return (
     <div class={clsx("zoom-buttons", className)}>
-      <Button class="button-round" aria-label={t("zoomOut")} onClick={zoomOut}>
+      <Button
+        type="button"
+        class="button-round"
+        aria-label={t("zoomOut")}
+        disabled={zoomOutDisabled}
+        onClick={onZoomOut}
+      >
         <ZoomIcon sign="minus" />
       </Button>
-      <Button class="button-round" aria-label={t("zoomIn")} onClick={zoomIn}>
+      <Button
+        type="button"
+        class="button-round"
+        aria-label={t("zoomIn")}
+        disabled={zoomInDisabled}
+        onClick={onZoomIn}
+      >
         <ZoomIcon sign="plus" />
       </Button>
-      <Button class="text-io-sm" onClick={zoomToFit}>
+      <Button
+        type="button"
+        class="text-io-sm"
+        disabled={zoomToResultsDisabled}
+        onClick={onZoomToResults}
+      >
         {t("zoomToResults")}
       </Button>
     </div>

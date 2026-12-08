@@ -15,6 +15,7 @@ import {
   hoveredOrg as globalHoveredOrg,
   pinnedOrgs,
   zoomCommand,
+  cameraCan,
 } from "../lib/state.js";
 import { filteredPoints, pointsIn } from "../lib/orgs.js";
 import {
@@ -42,6 +43,10 @@ import layersData from "../../docs/data/swisstopo-layers.json";
 const MIN_FREE = 40;
 // ms: the detent transition of the sheet (duration-300 on .drawer in global.css)
 const SHEET_MS = 300;
+// Zoom levels: a camera that is nearer than this to a zoom limit is at the limit.
+const AT_LIMIT = 0.001;
+// px: two views that differ by less than this are the same view.
+const SAME_VIEW = 0.5;
 
 // The single d3 seam: mounts the imperative map factory once and never lets Preact
 // touch anything below map.node. State flows in through the signals only —
@@ -181,6 +186,9 @@ export default function MapCanvas({
     // the first one that waits for applyLimits must not get lost.
     let applied = "";
     let appliedView = "";
+    // called after each change of the limits or of the visible part: the
+    // state of the zoom buttons follows it (cameraCanSoon below)
+    let limitsApplied = () => {};
     // the regular stop (a whole level) of the visible part
     let wholeStop = Infinity;
     // The sizes that the limits come from: the largest visible part, and the
@@ -231,6 +239,7 @@ export default function MapCanvas({
         viewRect,
         view,
       });
+      limitsApplied();
     };
     applyLimits();
     // The year changed: the stop follows it, and the camera does not move. A
@@ -248,6 +257,7 @@ export default function MapCanvas({
       appliedView = viewKey;
       const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
       map.setViewRect(viewRect, { duration: still ? 0 : SHEET_MS });
+      limitsApplied();
     };
     const onPointer = () => {
       touched = true;
@@ -351,9 +361,36 @@ export default function MapCanvas({
       visibleRect: () => freeRect(),
       visibleChanged: freeAreaVersion,
     });
-    // zoom commands from the state (zoomIn/zoomOut/zoomToFit — buttons come
-    // later). Consumed on execution so a remount cannot replay the last one;
-    // peek() keeps this effect from re-running on data-signal changes.
+    // The camera target of "Zoom to results" (the command "fit"): the
+    // organisations that the filters let through. null when they let none
+    // through. The command and the state of its button (cameraCan) share it.
+    const fitTarget = () => {
+      // peek(): a caller that is an effect must not run again for the filters
+      const points = filteredPoints(
+        year.peek(),
+        categories.peek(),
+        query.peek(),
+        pinnedOrgs.peek(),
+      );
+      if (points.length === 0) return null;
+      // camera targets are framed in the map area the UI leaves free, so a
+      // fitted set never lands under the drawer
+      const rect = freeRect() ?? undefined;
+      const w = Math.min(...points.map((d: any) => d.long));
+      const e = Math.max(...points.map((d: any) => d.long));
+      const s = Math.min(...points.map((d: any) => d.lat));
+      const n = Math.max(...points.map((d: any) => d.lat));
+      // degenerate span (single point / one shared address): center instead
+      // of a division-by-zero transform
+      if (e - w < 5e-4 && n - s < 5e-4)
+        return { center: [(w + e) / 2, (s + n) / 2], zoom: 17, rect };
+      // a whole zoom level, so the fitted view is sharp
+      return { bbox: [w, s, e, n], rect, wholeLevel: true };
+    };
+    // zoom commands from the state (zoomIn/zoomOut/zoomToFit: the zoom
+    // buttons, the button of an empty list). Consumed on execution so a
+    // remount cannot replay the last one; peek() keeps this effect from
+    // re-running on data-signal changes.
     const disposeZoom = effect(() => {
       const cmd = zoomCommand.value;
       if (cmd == null) return;
@@ -369,42 +406,84 @@ export default function MapCanvas({
         map.zoomBy(below ? 2 ** (Math.round(level + 1) - level) : 2);
       }
       if (cmd.action === "out") map.zoomBy(0.5);
-      // camera targets are framed in the map area the UI leaves free, so a
-      // centred organisation or a fitted set never lands under the drawer
-      const rect = freeRect() ?? undefined;
       if (cmd.action === "center") {
+        // the target is framed in the map area the UI leaves free, so a
+        // centred organisation never lands under the drawer.
         // 2x the fit/show-all pace: centering is a small hop, not a journey
         map.flyTo(
-          { center: cmd.center, zoom: map.zoomLevel(), rect },
+          {
+            center: cmd.center,
+            zoom: map.zoomLevel(),
+            rect: freeRect() ?? undefined,
+          },
           { duration: 400 },
         );
       }
       if (cmd.action === "fit") {
-        const points = filteredPoints(
-          year.peek(),
-          categories.peek(),
-          query.peek(),
-        );
-        if (points.length === 0) return;
-        const w = Math.min(...points.map((d: any) => d.long));
-        const e = Math.max(...points.map((d: any) => d.long));
-        const s = Math.min(...points.map((d: any) => d.lat));
-        const n = Math.max(...points.map((d: any) => d.lat));
-        // degenerate span (single point / one shared address): center instead
-        // of a division-by-zero transform
-        if (e - w < 5e-4 && n - s < 5e-4) {
-          map.flyTo(
-            { center: [(w + e) / 2, (s + n) / 2], zoom: 17, rect },
-            { duration: 800 },
-          );
-        } else {
-          // a whole zoom level, so the fitted view is sharp
-          map.flyTo(
-            { bbox: [w, s, e, n], rect, wholeLevel: true },
-            { duration: 800 },
-          );
-        }
+        const target = fitTarget();
+        if (target != null) map.flyTo(target, { duration: 800 });
       }
+    });
+    // What the camera commands can do now (cameraCan in state.js): a zoom
+    // button is not active when its command cannot change the view.
+    // - "in" and "out" compare the camera with the zoom limits that the map
+    //   uses at this moment. They are thus right for each stop, also for one
+    //   that is not a whole level or that changes. They follow each frame.
+    // - "fit" compares the camera with the target of "Zoom to results". The
+    //   target needs the results of the filters and the free area of the
+    //   page (a read of the layout). So "fit" does not follow each frame: it
+    //   is calculated one time for each turn of the page, and only while the
+    //   camera is at rest. During a move the value stays.
+    // The signal gets a new value only when one of the three changes.
+    let mounted = true;
+    let cameraMoving = false;
+    const publishCameraCan = (fit = cameraCan.peek().fit) => {
+      const now = cameraCan.peek();
+      const level = map.zoomLevel();
+      const next = {
+        in: level < map.maxZoomLevel() - AT_LIMIT,
+        out: level > map.minZoomLevel() + AT_LIMIT,
+        fit,
+      };
+      if (next.in !== now.in || next.out !== now.out || next.fit !== now.fit)
+        cameraCan.value = next;
+    };
+    // true when "Zoom to results" changes the view of this moment
+    const fitMoves = () => {
+      const target = fitTarget();
+      if (target == null) return false;
+      const to = map.viewFor(target);
+      const at = map.transform();
+      return (
+        Math.abs(to.x - at.x) > SAME_VIEW ||
+        Math.abs(to.y - at.y) > SAME_VIEW ||
+        Math.abs(Math.log2(to.k / at.k)) > AT_LIMIT
+      );
+    };
+    // The three values, after the work of this turn: a frame at rest, a
+    // filter and a change of the limits in the same turn give one
+    // calculation. It reads the map as the effects of the turn leave it.
+    let canPending = false;
+    const cameraCanSoon = () => {
+      if (canPending) return;
+      canPending = true;
+      queueMicrotask(() => {
+        canPending = false;
+        if (!mounted) return;
+        if (cameraMoving) publishCameraCan();
+        else publishCameraCan(fitMoves());
+      });
+    };
+    // a change of the limits or of the sheet can draw no frame
+    limitsApplied = cameraCanSoon;
+    // The filters decide the results, and thus the target of "Zoom to
+    // results".
+    const disposeCameraCan = effect(() => {
+      void year.value;
+      void categories.value;
+      void query.value;
+      void pinnedOrgs.value;
+      cameraCanSoon();
     });
     // publish the viewport bbox (debounced past the camera motion) so the
     // org table can mirror what the map shows. The bbox is CLIPPED to the
@@ -414,6 +493,8 @@ export default function MapCanvas({
     let bboxPending: ReturnType<typeof setTimeout>;
     const publishVisibleBbox = () => {
       freeAreaVersion.value += 1;
+      // the free area can be another one: so can the target of "Zoom to results"
+      cameraCanSoon();
       const rect = freeRect();
       if (rect == null) return; // fully covered
       const [w, n] = map.invert([rect[0], rect[1]]);
@@ -424,7 +505,12 @@ export default function MapCanvas({
       clearTimeout(bboxPending);
       bboxPending = setTimeout(publishVisibleBbox, 150);
     };
-    map.onRender(queueBboxPublish);
+    map.onRender(({ moving }: { moving: boolean }) => {
+      cameraMoving = moving;
+      queueBboxPublish();
+      publishCameraCan();
+      if (!moving) cameraCanSoon();
+    });
     // detent changes move the occluder without any camera motion: watch the
     // drawer's data-state and republish once the 300ms detent transition is
     // over. A fixed delay, not transitionend — motion-reduce:transition-none
@@ -473,6 +559,10 @@ export default function MapCanvas({
       dispose();
       disposeStop();
       disposeZoom();
+      mounted = false;
+      disposeCameraCan();
+      // no map: the commands do nothing
+      cameraCan.value = { in: false, out: false, fit: false };
       disposePreload();
       disposeMarkers();
       map.node.remove();

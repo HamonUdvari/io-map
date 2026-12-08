@@ -122,3 +122,20 @@ export const States: Story = {
     );
   },
 };
+
+// A button that cannot act now (issue #100). It has the state aria-disabled,
+// so it keeps the keyboard focus, and a click does nothing. The label is in
+// the muted grey; the pointer gives no tint, and a press is not dark.
+export const Disabled: Story = {
+  args: { children: "Zoom to results", disabled: true },
+};
+
+// The same state on a round button with an icon.
+export const RoundDisabled: Story = {
+  args: {
+    children: <ZoomIcon sign="minus" />,
+    class: "button-round",
+    "aria-label": "Zoom out",
+    disabled: true,
+  },
+};

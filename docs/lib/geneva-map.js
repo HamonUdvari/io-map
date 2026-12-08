@@ -439,6 +439,17 @@ export function createGenevaMap({
 
   svg.call(zoomBehavior).call(zoomBehavior.transform, clamp(current));
 
+  // The camera that a target of flyTo gives, with the limits applied: the view
+  // at the end of the move. A fitted view is not farther out than the stop, also
+  // from a view that is (trackStop). A move to a centre keeps such a view at its
+  // level.
+  function targetTransform(target) {
+    const rect = target.rect ?? [0, 0, width, height];
+    return target.bbox
+      ? clamp(bboxTransform({bbox: target.bbox, pad: target.pad ?? 0.85, width, height, rect, wholeLevel: target.wholeLevel}), stopK())
+      : clamp(centerTransform({center: target.center, zoom: target.zoom ?? Math.log2(current.k / 256), width, height, rect}));
+  }
+
   return {
     node,
     svg,
@@ -537,24 +548,23 @@ export function createGenevaMap({
       svg.transition().duration(duration).call(zoomBehavior.scaleBy, factor);
     },
     flyTo(target, {duration = 1500} = {}) {
-      const rect = target.rect ?? [0, 0, width, height];
-      // a fitted view is not farther out than the stop, also from a view that is
-      // (trackStop). A move to a centre keeps such a view at its level.
-      const t = target.bbox
-        ? clamp(bboxTransform({bbox: target.bbox, pad: target.pad ?? 0.85, width, height, rect, wholeLevel: target.wholeLevel}), stopK())
-        : clamp(centerTransform({center: target.center, zoom: target.zoom ?? Math.log2(current.k / 256), width, height, rect}));
+      const t = targetTransform(target);
       ensureTiles(t); // prefetch: the destination's tiles cover every frame of the fly
       nextFlight = {from: levelOf(current.k), to: levelOf(t.k)};
       svg.transition().duration(duration).call(zoomBehavior.transform, t);
     },
+    // Where flyTo(target) ends, as a transform. A caller compares it with
+    // transform() to know if the move changes the view.
+    viewFor: targetTransform,
     // the camera move of the code that runs now ({from, to} zoom levels), or null
     flight: () => flight,
     project: ll => current.apply(unit(ll)),
     invert,
     zoomLevel: () => Math.log2(current.k / 256),
-    // the lowest level that the view can go to now: the stop, or the level of a view
-    // that the stop does not push (trackStop)
+    // the zoom limits that the zoom behavior uses now, as zoom levels. The lowest
+    // one is the stop, or the level of a view that the stop does not push (trackStop)
     minZoomLevel: () => Math.log2(zoomBehavior.scaleExtent()[0] / 256),
+    maxZoomLevel: () => Math.log2(zoomBehavior.scaleExtent()[1] / 256),
     // the tile level that the map takes for a view of scale `k` (before the limit of
     // the last level of a layer)
     tileLevelAt,

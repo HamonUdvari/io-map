@@ -126,3 +126,16 @@ export const zoomOut = () => (zoomCommand.value = { action: "out" });
 export const zoomToFit = () => (zoomCommand.value = { action: "fit" });
 export const centerOn = (center) =>
   (zoomCommand.value = { action: "center", center });
+
+// What a camera command can do now. A value is false when the command cannot
+// change the view. MapCanvas writes it, from the limits that the map uses at
+// that moment. The zoom buttons read it: a button whose command does nothing
+// is not active.
+// - in: the camera is not at the deepest zoom level
+// - out: the camera is not at the zoom-out stop
+// - fit: "Zoom to results" has another view to go to
+// The keys are the actions of zoomCommand. All are false while no map is on
+// the page (also for the short time before the map of the site is ready): a
+// command does nothing then.
+/** @type {import("@preact/signals").Signal<{in: boolean, out: boolean, fit: boolean}>} */
+export const cameraCan = signal({ in: false, out: false, fit: false });
