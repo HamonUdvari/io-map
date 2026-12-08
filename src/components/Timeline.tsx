@@ -51,7 +51,11 @@ export default function Timeline({
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0 || !e.isPrimary) return;
     e.preventDefault(); // keep focus on the thumb; no native text selection
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const track = e.currentTarget as HTMLElement;
+    track.setPointerCapture(e.pointerId);
+    // the thumb is dark for the time of the drag (.timeline-thumb in the
+    // stylesheet)
+    track.setAttribute("data-dragging", "");
     thumb.current!.focus();
     const onThumb = (e.target as Element).closest?.(".timeline-thumb");
     if (onThumb) {
@@ -68,6 +72,11 @@ export default function Timeline({
     if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) {
       set(valueAt(e));
     }
+  };
+
+  // the end of a drag: the pointer is released, or the browser cancels it
+  const onLostPointerCapture = (e: PointerEvent) => {
+    (e.currentTarget as HTMLElement).removeAttribute("data-dragging");
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -99,6 +108,7 @@ export default function Timeline({
         class="timeline-track"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
+        onLostPointerCapture={onLostPointerCapture}
       >
         <div class="timeline-line" aria-hidden="true"></div>
         <div class="timeline-range" ref={rail}>

@@ -95,6 +95,18 @@
 
   --color-primary: var(--color-io-neutral-50);
   --color-onprimary: var(--color-io-neutral-950);
+
+  /* The states of a control: a button, a chip, a tab, a row of a list that
+     opens something. Each state has one look on all controls (the utilities
+     control-tint, control-on and control-states below).
+     The tint is the look under the pointer. It lies over the ground of the
+     control, so this one value works on each ground: a light pill, a grey
+     row, the colour of a category. */
+  --color-state-tint: color-mix(
+    in srgb,
+    var(--color-io-neutral-950) 10%,
+    transparent
+  );
 }
 
 /* The box of one row of a list in the drawer: the gap after the dot, the space
@@ -103,6 +115,43 @@
    their texts and their heights are the same. */
 @utility list-row {
   @apply flex gap-2 py-1.5 text-io-base;
+}
+
+/* The look of a control under the pointer: a light tint over its ground. The
+   tint is a second layer of the background, so the ground keeps its colour
+   below it, and the rule is the same on each ground. On a dark control (one
+   that is on) the tint does not show: a control that is on has one look,
+   with the pointer on it too. */
+@utility control-tint {
+  @apply bg-[linear-gradient(var(--color-state-tint),var(--color-state-tint))];
+}
+
+/* The look of a control that is on (a selected tab, a filter that is on, a
+   pinned pin) and of a button while it is pressed: dark with light text.
+   Forced colours (high contrast): the browser replaces the backgrounds, and
+   "on" is only a background. The system colours of a selected item stay. */
+@utility control-on {
+  @apply bg-io-neutral-950 text-io-neutral-50;
+
+  @variant forced-colors {
+    @apply bg-[SelectedItem] text-[SelectedItemText] [forced-color-adjust:none];
+  }
+}
+
+/* The states of the pointer on a control (a pill, a circle, a chip, a tab):
+   the tint under the pointer, and dark while it is pressed. The control
+   keeps its size. A device with no hover gets no tint that stays after a
+   tap. */
+@utility control-states {
+  @apply transition-[background-color,color] duration-100 motion-reduce:transition-none;
+
+  @variant hover {
+    @apply control-tint;
+  }
+
+  @variant active {
+    @apply control-on;
+  }
 }
 
 @utility text-io-sm {
@@ -191,7 +240,8 @@
 
   /* A pill with the height of the controls on the map. The label is in the
      centre. min-h, not h: a label that needs two lines makes the button
-     higher (a narrow phone, a larger text size of the reader). */
+     higher (a narrow phone, a larger text size of the reader). All variants
+     have the states of the pointer (control-states). */
   .button {
     @apply text-io-base font-bold;
     @apply bg-primary text-onprimary;
@@ -201,6 +251,7 @@
     /* real <button>s default to cursor:default — links get pointer from the
        UA; make both variants signal clickability the same way */
     @apply cursor-pointer;
+    @apply control-states;
   }
 
   /* Figma "Round Button": a circle with the height of the controls on the
@@ -220,21 +271,10 @@
 
   /* Figma "Button", outline=true: a pill with the line and the height of the
      tabs and of the name filter (32px), for an action in a list — compose
-     with .button. The label is in the centre. The states of the pointer are
-     those of the round buttons of the drawer header: a light tint under the
-     pointer, dark and a little smaller while it is pressed. */
+     with .button. The label is in the centre. */
   .button-outline {
     @apply min-h-8 px-4 py-0;
     @apply border-(length:--infobox-line-width) border-io-neutral-950 bg-io-neutral-50 text-io-neutral-950;
-    @apply transition-[background-color,color,scale] duration-100 motion-reduce:transition-none;
-
-    @variant hover {
-      @apply bg-[color-mix(in_oklab,var(--color-io-neutral-950)_10%,var(--color-io-neutral-50))];
-    }
-
-    @variant active {
-      @apply scale-[0.98] bg-io-neutral-950 text-io-neutral-50;
-    }
   }
 
   /* Figma "Desktop Zoom Buttons": the camera controls, grouped */
@@ -360,6 +400,16 @@
          pill stable until the licensed cut brings real tabular figures */
       @apply min-w-[3.25em] text-center;
       @apply cursor-grab select-none active:cursor-grabbing;
+      @apply transition-[background-color] duration-100 motion-reduce:transition-none;
+
+      /* While the pointer drags the year (a press on the thumb or on the
+         line), the thumb is dark, as a control that is pressed. The
+         component marks the drag (data-dragging). :active cannot do it: the
+         component cancels the press to keep the focus on the thumb, and a
+         browser can then give no :active state. */
+      .timeline-track[data-dragging] & {
+        @apply control-on;
+      }
     }
   }
 
@@ -397,15 +447,13 @@
         outline: auto;
       }
 
-      /* TODO(design): interim active state so toggling is visible — solid darker
-         gray (no ramp token between 100 and 500); replace once Figma defines the
-         real checked/unchecked treatment */
-      &:has(input:checked) {
-        @apply bg-[#dadada];
-      }
+      /* the states of the pointer, as a button */
+      @apply control-states;
 
-      /* TODO(design): hover state */
-      &:hover {
+      /* a filter that is on: dark, as the selected tab of the list. The dot
+         keeps the colour of its category */
+      &:has(input:checked) {
+        @apply control-on;
       }
     }
 
@@ -733,6 +781,8 @@
 
       a {
         @apply shrink-0 border-(length:--infobox-line-width) border-io-neutral-950 p-1 text-io-base font-bold whitespace-nowrap;
+        /* the states of the pointer, as a button */
+        @apply control-states;
       }
     }
 
@@ -839,21 +889,16 @@
       @apply relative grid min-h-7.5 cursor-pointer place-items-center px-3 select-none;
       @apply text-center text-io-base text-io-neutral-950;
       @apply first-of-type:rounded-s-full last-of-type:rounded-e-full;
-      @apply transition-[background-color,color] duration-100 motion-reduce:transition-none;
       /* a finger gets a larger target (40px) than the frame */
       @apply after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''];
 
-      /* a light tint under the pointer, only on a choice that is not
-         selected */
-      @variant hover {
-        &:not(:has(:checked)) {
-          @apply bg-io-neutral-950/10;
-        }
-      }
+      /* The states, as on all controls: a light tint under the pointer (it
+         does not show on the selected choice), and dark with light text
+         while it is pressed and when it is selected. */
+      @apply control-states;
 
-      /* selected: dark with light text, as the pinned pin */
       &:has(:checked) {
-        @apply bg-io-neutral-950 text-io-neutral-50;
+        @apply control-on;
       }
 
       /* the keyboard focus is on the radio button: the ring goes on the
@@ -861,15 +906,6 @@
       &:has(:focus-visible) {
         @apply z-10 outline-offset-2;
         outline: auto;
-      }
-
-      /* forced colours (high contrast): the browser replaces the
-         backgrounds, and the selection is only a background. The system
-         colours of a selected item stay. */
-      @variant forced-colors {
-        &:has(:checked) {
-          @apply bg-[SelectedItem] text-[SelectedItemText] [forced-color-adjust:none];
-        }
       }
     }
   }
@@ -1047,6 +1083,28 @@
       @apply cursor-pointer select-none;
     }
 
+    /* A row that opens something has the tint of the controls under the
+       pointer, from edge to edge. A finger gets the same tint while it is
+       down on the row. The row is not a button in its look, so it does not
+       go dark.
+       The tint lies over the light ground, not over the stripe of the row:
+       a grey row takes the light ground for that time. All rows thus have
+       one highlight colour, and it is the colour of a light button under
+       the pointer.
+       The row is the button, or it holds the button and a pin
+       (.table-item-main). */
+    &[role="button"],
+    &:has(> .table-item-main[role="button"]) {
+      @variant hover {
+        @apply bg-io-neutral-50 control-tint;
+      }
+    }
+
+    &[role="button"]:active,
+    &:has(> .table-item-main[role="button"]:active) {
+      @apply bg-io-neutral-50 control-tint;
+    }
+
     .table-item-dot {
       /* Figma map-node at 75%; categoryless organisations get the dark dot */
       @apply size-5 shrink-0 rounded-full bg-io-neutral-950/75;
@@ -1140,19 +1198,10 @@
     @apply relative my-1 grid size-8 shrink-0 cursor-pointer place-items-center self-start rounded-full;
     @apply border-(length:--infobox-line-width) border-io-neutral-950 text-io-neutral-950;
     @apply after:absolute after:-inset-1 after:content-[''];
-    @apply transition-[background-color,color,scale] duration-100 motion-reduce:transition-none;
-
-    /* The states of the pointer (Figma property interaction). Each one has
-       its own look: a light tint under the pointer, and while it is pressed
-       a dark circle with a light icon, a little smaller. A device with no
-       hover gets no tint that stays after a tap. */
-    @variant hover {
-      @apply bg-io-neutral-950/10;
-    }
-
-    @variant active {
-      @apply scale-95 bg-io-neutral-950 text-io-neutral-50;
-    }
+    /* The states of the pointer (Figma property interaction), as on all
+       buttons: a light tint under the pointer, and while it is pressed a
+       dark circle with a light icon. */
+    @apply control-states;
   }
 
   /* Pinned: the circle is dark, as the selected tab of the list.
@@ -1161,7 +1210,7 @@
      pointer, so that it wins over the tint. */
   .drawer-pin {
     &[aria-pressed="true"] {
-      @apply bg-io-neutral-950 text-io-neutral-50;
+      @apply control-on;
     }
 
     /* While it is pressed, the pin has the look of the pinned pin: the head
