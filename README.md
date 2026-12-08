@@ -3,6 +3,8 @@
 ## Setup
 Run `brew bundle install` on MacOS to install project cli tool requirements.
 
+The project uses Node 26: the file `.nvmrc` holds the version. With nvm, run `nvm use` in the project folder. The workflows on GitHub use the same version.
+
 ## Website (main artifact)
 
 The website is an [Astro](https://astro.build) site at the repo root (Tailwind v4 CSS-first, d3 as the driver). It reuses the v3 map system from `docs/lib/geneva-map.js` (a vite alias resolves the notebooks' `npm:` imports from node_modules).

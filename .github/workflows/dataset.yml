@@ -52,7 +52,7 @@ jobs:
           fetch-depth: 50 # the script reads which files the commits of the save changed
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
       - run: npm ci
       # in2csv reads the sheet of the workbook, as `make clean-data` does
