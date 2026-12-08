@@ -57,6 +57,12 @@
      The tuning panel (?tune) changes them live. */
   --marker-pinned-ring-width: 2px; /* the dark ring of a pinned organisation */
 
+  /* The look of the veil of the map (.map-veil): three settings of the group
+     "highlight", written by each page in the same way as the ones above:
+     --veil-opacity (how much the veil hides), --veil-fade (the time of its
+     fade) and --veil-delay (how long a highlight must last before the veil
+     comes). */
+
   /* The line of the information box: the border of the square chips ("In
      this infobox") and the line under each row of the facts. One value, so
      that the two stay the same. */
@@ -1156,6 +1162,10 @@
     &.marker-hint {
       @apply scale-(--marker-selected-scale);
       @apply stroke-io-neutral-950 stroke-1;
+      /* The marker of a list row under the pointer is a new element, in
+         front of the others (markers.js, drawFront). It starts at the
+         normal size, so the growth plays as it does for the selection. */
+      @apply starting:scale-100;
     }
 
     &.marker-selected {
@@ -1168,6 +1178,27 @@
   .marker-count {
     @apply fill-io-neutral-50 text-io-sm font-bold;
     @apply pointer-events-none select-none;
+  }
+
+  /* The veil of the map: one rectangle over the basemap and the markers, in
+     the ground tone of the basemap. The markers of the highlight are drawn
+     again above it (markers.js, drawFront; the sources of a highlight are in
+     src/lib/highlight.js). The map sets the attribute data-on while the veil
+     must show. The rest is here:
+     - the veil never takes the pointer: the map below works as always;
+     - it comes after a delay and with a fade, so a pointer that only
+       crosses the list shows no veil, and the map does not flash. It goes
+       with the same fade and no delay;
+     - reduced motion: no fade. The delay stays, it is not a movement.
+     The strength, the fade time and the delay are settings (--veil-opacity,
+     --veil-fade, --veil-delay). */
+  .map-veil {
+    @apply pointer-events-none opacity-0;
+    @apply transition-opacity duration-(--veil-fade) ease-out motion-reduce:duration-0;
+
+    &[data-on] {
+      @apply opacity-(--veil-opacity) delay-(--veil-delay);
+    }
   }
 
   /* Table / popover rows (Figma “Table - Popover”): striped list of

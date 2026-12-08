@@ -20,6 +20,13 @@
     "markerSelectedScale": 1.2,
     "markerSelectedRing": 2
   },
+  "highlight": {
+    "veilOpacity": 60,
+    "veilFade": 150,
+    "veilDelay": 120,
+    "veilListHover": true,
+    "veilPins": true
+  },
   "colors": {
     "colorPr": "#FDC086",
     "colorNgo": "#7FC97F",

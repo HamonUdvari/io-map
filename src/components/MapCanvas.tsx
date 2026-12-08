@@ -1,5 +1,10 @@
 import { useEffect, useRef } from "preact/hooks";
-import { effect, type Signal } from "@preact/signals-core";
+import {
+  effect,
+  signal,
+  type ReadonlySignal,
+  type Signal,
+} from "@preact/signals-core";
 import clsx from "clsx";
 import {
   year as globalYear,
@@ -12,6 +17,10 @@ import {
   zoomCommand,
 } from "../lib/state.js";
 import { filteredPoints } from "../lib/orgs.js";
+import {
+  highlight as globalHighlight,
+  type Highlight,
+} from "../lib/highlight.js";
 import {
   preloadBasemaps,
   abortPreload,
@@ -44,6 +53,7 @@ export default function MapCanvas({
   bbox = globalMapBbox,
   selected = globalSelectedOrg,
   hovered = globalHoveredOrg,
+  highlight = globalHighlight,
   class: className,
 }: {
   year?: Signal<number>;
@@ -55,6 +65,9 @@ export default function MapCanvas({
   selected?: Signal<string | null>;
   /** table-row hover: the org's marker (or containing cluster) highlights */
   hovered?: Signal<string | null>;
+  /** the highlight of the map: these organisations show in front of a veil
+      (src/lib/highlight.js); null = no veil */
+  highlight?: ReadonlySignal<Highlight | null>;
   class?: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -120,6 +133,11 @@ export default function MapCanvas({
       if (right - left < MIN_FREE || bottom - top < MIN_FREE) return null;
       return [left - r.left, top - r.top, right - r.left, bottom - r.top];
     };
+    // +1 each time the free area can be another one: the camera came to
+    // rest, or the sheet came to rest at another place (publishVisibleBbox
+    // below). The veil of the highlight follows it: it shows only for a
+    // marker in the free area (markers.js, drawFront).
+    const freeAreaVersion = signal(0);
     // the tone bakes into each tile at load (tile-tone.js) — CSS/SVG filters
     // on SVG elements are no-ops in WebKit, see the notes in global.css
     const map = createGenevaMap({
@@ -274,6 +292,10 @@ export default function MapCanvas({
       selected,
       hovered,
       pinned: pinnedOrgs,
+      highlight,
+      // the veil shows only for a marker that the interface does not cover
+      visibleRect: () => freeRect(),
+      visibleChanged: freeAreaVersion,
     });
     // zoom commands from the state (zoomIn/zoomOut/zoomToFit — buttons come
     // later). Consumed on execution so a remount cannot replay the last one;
@@ -329,6 +351,7 @@ export default function MapCanvas({
     // actually visible, not hidden under the UI.
     let bboxPending: ReturnType<typeof setTimeout>;
     const publishVisibleBbox = () => {
+      freeAreaVersion.value += 1;
       const rect = freeRect();
       if (rect == null) return; // fully covered
       const [w, n] = map.invert([rect[0], rect[1]]);
@@ -391,7 +414,7 @@ export default function MapCanvas({
       disposeMarkers();
       map.node.remove();
     };
-  }, [year, categories, query, bbox, selected, hovered]);
+  }, [year, categories, query, bbox, selected, hovered, highlight]);
 
   return (
     <>

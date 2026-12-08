@@ -31,7 +31,7 @@ The team changes the parameters and the words of the site in [Sveltia CMS](https
 * Address: <https://hamonudvari.github.io/io-map/admin/>. On the dev server: <http://localhost:4321/io-map/admin/index.html> (with `index.html`).
 * The CMS has four entries. An editor cannot add or delete an entry, and cannot add a page.
   * **About** (`src/content/about/en.md` and `fr.md`): the About text, one free text for each language. The editor has bold, italic, links, headings of three levels, two kinds of lists and line breaks (Shift+Enter).
-  * **Map parameters** (`src/data/map-settings.json`): clusters and dots, marker style, category colours, nearest organisations, basemap.
+  * **Map parameters** (`src/data/map-settings.json`): clusters and dots, marker style, highlight (veil), category colours, nearest organisations, basemap.
   * **Texts** (`src/data/text.en.json` and `src/data/text.fr.json`): the label and the short name of each category, the texts of the interface, the sentences of the information box and the names of the regions. The CMS shows English and French side by side.
   * **Dataset** (`docs/data/dataset-upload.json`): the upload of the Excel workbook with the data. See "Dataset upload" below.
 * **A save is a publication.** The CMS commits to `main`, and each commit to `main` starts the deploy. The change is online after about 5 minutes.
@@ -156,6 +156,7 @@ How it is made:
 * `src/lib/settings-schema.js` is the one list of the settings. It gives the fields of the CMS (`src/lib/cms-config.js`), the tuning panel (`?tune`) and the check of the saved values.
 * To add a setting: add it to the list, and add its value to the data file of its group (for a text: to the file of each language). The CMS shows it after the next build.
 * To add a text of the interface: add a line to `UI_FIELDS` in the list, add the words to the two text files, and use `t("key")` in the component.
+* The highlight of the map (the veil) is in `src/lib/highlight.js`: some organisations show in front, and a veil covers the basemap and the other markers. A part of the interface that wants a highlight is a source. To add a source: add a line to `HIGHLIGHT_SOURCES`, add its switch to the group "highlight" of the settings, and call `setHighlight("name", ids)` (`src/lib/state.js`). The map draws it in `src/lib/markers.js` (`drawFront`).
 * The page "Publication" is `public/admin/publication-page.js`. It asks GitHub one time each 30 seconds while it shows, with the key of the person who is signed in. It reads the jobs of the two workflows by their names (`build`, `deploy`, `process`) and the publications of the environment `github-pages`. If a job gets another name, change the name in this file too.
 * The CMS has no function that gives the key to a page. The page takes it from the place where CMS 5.6.6 keeps it in the browser. After a change of the CMS version, open the page one time: if it says "Sign in again", the place moved.
 * `public/admin/index.html` is a static page that loads the CMS from a CDN. `src/pages/admin/config.json.js` gives it the configuration.

@@ -13,6 +13,7 @@ import {
   togglePin,
   clearPins,
   zoomToFit,
+  setHighlight,
 } from "../lib/state.js";
 import {
   pointsIn,
@@ -116,6 +117,17 @@ export default function Organisations({
   // selection does NOT move the sheet: it keeps its current detent and only
   // the content swaps (mobile wish — no sliding); desktop is always open
   const info = selected != null ? orgInfo(selected, year.value) : null;
+
+  // The source "pins" of the highlight of the map (src/lib/highlight.js):
+  // the pinned organisations, while the tab "Pinned" of the list shows. The
+  // reader then looks at the pins, so the map can put them in front. With an
+  // open organisation the tab does not show, and the source has nothing.
+  // A setting switches the source (veilPins).
+  const pinsShow = info == null && tab.value === "pinned";
+  useEffect(() => {
+    setHighlight("pins", pinsShow ? pins : []);
+  }, [pinsShow, pins.join("\n")]);
+  useEffect(() => () => setHighlight("pins"), []);
 
   // row hover (both tables): echo the row's marker on the map
   const hoverRow = (row: { id?: string; name: string } | null) =>

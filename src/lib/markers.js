@@ -6,6 +6,10 @@
 // the team can change) and in MARKER_PARAMS below (the fixed ones). Colors,
 // strokes, and hover states live in global.css (.marker, .marker-count) on
 // the io- design tokens — between the two, every styling knob has one home.
+//
+// The overlay also draws the highlight of the map (src/lib/highlight.js): a
+// veil over the basemap and the markers, and the markers of the highlight
+// again in front of it (drawFront below).
 import Supercluster from "supercluster";
 import { h, render } from "preact";
 import { effect } from "./state.js";
@@ -346,9 +350,25 @@ function perCategoryIndex(points, options) {
 // Subscribes the marker overlay to the signals; returns the dispose function.
 // Rebuilds the cluster index when year/categories change — the overlay then
 // redraws from it on every camera move.
+// `highlight`: the highlight that the map shows ({ source, ids } or null,
+// src/lib/highlight.js). `visibleRect`: a function that gives the part of the
+// canvas that the interface does not cover, as [x0, y0, x1, y1] in px, or
+// null when it covers all; without the function the whole canvas counts.
+// `visibleChanged`: a signal that changes when that part can be another one
+// with no move of the camera (a sheet over the map came to rest).
 export function attachMarkers(
   map,
-  { year, categories, query, selected, hovered, pinned },
+  {
+    year,
+    categories,
+    query,
+    selected,
+    hovered,
+    pinned,
+    highlight,
+    visibleRect,
+    visibleChanged,
+  },
 ) {
   let currentCtx = null; // the live effect's draw context, for the assist path
   let assistedAt = 0; // an assisted tap's synthesized click must not clear
@@ -470,23 +490,33 @@ export function attachMarkers(
       sel,
       selected,
       hovered,
+      highlight,
+      visibleRect,
       tip,
       selClusterByZ: new Map(),
       hintCache: { name: null, byZ: new Map() },
+      frontCache: { key: null, byZ: new Map() },
     };
     currentCtx = ctx;
     map.setOverlay((g, helpers) => draw(g, helpers, ctx));
   });
-  // table hover changes redraw the overlay immediately (the camera is
-  // usually still); draw() itself only peek()s the signal
-  const disposeHover =
-    hovered == null
-      ? null
-      : effect(() => {
-          void hovered.value;
-          if (currentCtx != null)
-            map.setOverlay((g, helpers) => draw(g, helpers, currentCtx));
-        });
+  // A change of the row under the pointer, of the highlight or of the part
+  // of the map that shows draws only the front layer and the veil again, at
+  // once (the camera is usually still). The markers below stay as they are:
+  // a hover must not touch them all. drawFront() itself only peek()s the
+  // signals.
+  const disposeFront = effect(() => {
+    void hovered?.value;
+    void highlight?.value;
+    void visibleChanged?.value;
+    if (currentCtx == null) return;
+    const camera = {
+      zoomLevel: map.zoomLevel(),
+      bbox: map.bbox(),
+      project: map.project,
+    };
+    drawFront(map.overlay, viewOf(camera, currentCtx), currentCtx);
+  });
   // ?tune in the address: the tuning panel. The page loads it (and its
   // library) only then.
   let panel = null;
@@ -500,7 +530,7 @@ export function attachMarkers(
   return () => {
     disposed = true;
     dispose();
-    disposeHover?.();
+    disposeFront();
     panel?.destroy();
     clearLongPress();
     tip.dispose();
@@ -675,21 +705,22 @@ function levelLayout(ctx, z) {
   return ctx.layoutByZ.get(z);
 }
 
-// The overlay has two layers, so that a dot is always above a cluster: svg
-// paints in the order of the document, and a new cluster circle would else
-// cover a pinned dot that was there before it.
+// The overlay has layers, because svg paints in the order of the document.
+// The clusters, then the dots: a dot is always above a cluster, and a new
+// cluster circle would else cover a pinned dot that was there before it.
+// Then the veil of the highlight, and the markers in front of it
+// (drawFront). A layer is made one time, at its first use, so the order of
+// the first uses is the order of the layers.
 const layer = (g, name) =>
   g
     .selectAll(`g.layer-${name}`)
     .data([null])
-    .join("g")
-    .attr("class", `layer-${name}`);
+    .join((enter) => enter.append("g").attr("class", `layer-${name}`));
 
-function draw(g, { zoomLevel, bbox, project }, ctx) {
-  const { index, spread, pinnedDots, pinSet, map, sel, selected, tip } = ctx;
-  // table-row hover echo; the selected org's own treatment wins ties
-  const hov = ctx.hovered != null ? ctx.hovered.peek() : null;
-  const hint = hov !== sel ? hov : null;
+// What a draw needs from the camera: the zoom level and its layout, the
+// clusters in the view, the dots of the level, and the place of each marker
+// on the canvas.
+function viewOf({ zoomLevel, bbox, project }, ctx) {
   const clustered = zoomLevel < tuned.spreadAtZoom;
   const z = Math.max(0, Math.floor(zoomLevel));
   const { offsets, reach } = levelLayout(ctx, z);
@@ -703,7 +734,7 @@ function draw(g, { zoomLevel, bbox, project }, ctx) {
   const padX = MARKER_PARAMS.bboxPad + reach / Math.max(1, x1 - x0);
   const padY = MARKER_PARAMS.bboxPad + reach / Math.max(1, y1 - y0);
   const clusters = clustered
-    ? index.getClusters(
+    ? ctx.index.getClusters(
         [
           w - (e - w) * padX,
           s - (n - s) * padY,
@@ -713,16 +744,54 @@ function draw(g, { zoomLevel, bbox, project }, ctx) {
         z,
       )
     : [];
-  // a dot without a layout (collide off) keeps its jitter offset
-  const dotAt = (o) => {
-    const [x, y] = project([o.d.long, o.d.lat]);
-    const [dx, dy] = offsets.get(orgKey(o.d.uniqueName)) ?? o.off;
-    return [x + dx, y + dy];
+  return {
+    clustered,
+    z,
+    clusters,
+    // the dots: all organisations from spreadAtZoom, and below it only the
+    // pinned ones
+    dots: clustered ? ctx.pinnedDots : ctx.spread,
+    clusterAt: (c) => {
+      const [x, y] = project(c.geometry.coordinates);
+      const [dx, dy] = offsets.get(markerKey(c)) ?? [0, 0];
+      return [x + dx, y + dy];
+    },
+    // a dot without a layout (collide off) keeps its jitter offset
+    dotAt: (o) => {
+      const [x, y] = project([o.d.long, o.d.lat]);
+      const [dx, dy] = offsets.get(orgKey(o.d.uniqueName)) ?? o.off;
+      return [x + dx, y + dy];
+    },
   };
+}
 
-  layer(g, "clusters")
+// The pointer events of a marker: the hover card, the tap and the long
+// press. The markers of the front layer get the same ones.
+const withEvents = (markers, ctx) =>
+  markers
+    .on("pointerover", (event) => {
+      raise(event); // svg paints in document order — hovered marker on top
+      ctx.tip.show(event, tipPropsFor(event.currentTarget, ctx.index));
+    })
+    .on("pointermove", (event) => ctx.tip.move(event))
+    .on("pointerleave", () => ctx.tip.hide())
+    .on("pointerdown", (event) => {
+      tapDown(event);
+      armLongPress(event, ctx);
+    })
+    .on("pointerup", (event) => {
+      if (consumeLongPress(event, ctx.tip)) return;
+      if (!isTap(event)) return;
+      activate(event.currentTarget, ctx);
+    });
+
+// The cluster circles in one layer (the index gives an organisation outside
+// a cluster as a feature too: it is a circle here as well). `mark` gives the
+// state class of a marker: "marker-selected", "marker-hint" or "".
+function joinClusters(parent, data, view, ctx, mark) {
+  const groups = parent
     .selectAll("g.cluster")
-    .data(clusters, markerKey)
+    .data(data, markerKey)
     .join((enter) => {
       const gc = enter.append("g").attr("class", "cluster");
       gc.append("circle");
@@ -733,27 +802,16 @@ function draw(g, { zoomLevel, bbox, project }, ctx) {
       return gc;
     })
     .call((groups) => {
-      const ringed = sel != null && clustered ? selClusterId(ctx, z) : null;
-      const hinted =
-        hint != null && clustered ? hintClusterId(ctx, hint, z) : null;
       groups
         .select("circle")
-        .attr("class", (c) =>
-          c.properties.cluster
-            ? `${clusterClass(c.properties)} cursor-pointer ${
-                c.properties.cluster_id === ringed
-                  ? "marker-selected"
-                  : c.properties.cluster_id === hinted
-                    ? "marker-hint"
-                    : ""
-              }`
-            : `${markerClass(categoryKey(c.properties))} cursor-pointer ${
-                c.properties.uniqueName === sel
-                  ? "marker-selected"
-                  : c.properties.uniqueName === hint
-                    ? "marker-hint"
-                    : ""
-              }`,
+        .attr(
+          "class",
+          (c) =>
+            `${
+              c.properties.cluster
+                ? clusterClass(c.properties)
+                : markerClass(categoryKey(c.properties))
+            } cursor-pointer ${mark(c)}`,
         )
         .attr("r", (c) =>
           c.properties.cluster
@@ -764,62 +822,187 @@ function draw(g, { zoomLevel, bbox, project }, ctx) {
         .select("text")
         .text((c) => (c.properties.cluster ? c.properties.point_count : ""));
     })
-    .attr("transform", (c) => {
-      const [x, y] = project(c.geometry.coordinates);
-      const [dx, dy] = offsets.get(markerKey(c)) ?? [0, 0];
-      return `translate(${x + dx},${y + dy})`;
-    })
-    .on("pointerover", (event) => {
-      raise(event); // svg paints in document order — hovered marker on top
-      tip.show(event, tipPropsFor(event.currentTarget, index));
-    })
-    .on("pointermove", (event) => tip.move(event))
-    .on("pointerleave", () => tip.hide())
-    .on("pointerdown", (event) => {
-      tapDown(event);
-      armLongPress(event, ctx);
-    })
-    .on("pointerup", (event) => {
-      if (consumeLongPress(event, tip)) return;
-      if (!isTap(event)) return;
-      activate(event.currentTarget, ctx);
-    });
+    .attr("transform", (c) => `translate(${view.clusterAt(c)})`);
+  return withEvents(groups, ctx);
+}
 
-  // the dots: all organisations from spreadAtZoom, and below it only the
-  // pinned ones
-  layer(g, "dots")
+// The dots of single organisations in one layer. `mark`: as joinClusters.
+function joinDots(parent, data, view, ctx, mark) {
+  const dots = parent
     .selectAll("circle.org")
-    .data(clustered ? pinnedDots : spread, (o) => o.d.uniqueName)
+    .data(data, (o) => o.d.uniqueName)
     .join("circle")
     .attr(
       "class",
       (o) =>
         `org ${markerClass(categoryKey(o.d))} cursor-pointer ${
-          pinSet.has(o.d.uniqueName) ? "marker-pinned" : ""
-        } ${
-          o.d.uniqueName === sel
-            ? "marker-selected"
-            : o.d.uniqueName === hint
-              ? "marker-hint"
-              : ""
-        }`,
+          ctx.pinSet.has(o.d.uniqueName) ? "marker-pinned" : ""
+        } ${mark(o)}`,
     )
     .attr("r", tuned.dotRadius)
-    .attr("cx", (o) => dotAt(o)[0])
-    .attr("cy", (o) => dotAt(o)[1])
-    .on("pointerover", (event) => {
-      raise(event); // svg paints in document order — hovered marker on top
-      tip.show(event, tipPropsFor(event.currentTarget, index));
-    })
-    .on("pointermove", (event) => tip.move(event))
-    .on("pointerleave", () => tip.hide())
-    .on("pointerdown", (event) => {
-      tapDown(event);
-      armLongPress(event, ctx);
-    })
-    .on("pointerup", (event) => {
-      if (consumeLongPress(event, tip)) return;
-      if (!isTap(event)) return;
-      activate(event.currentTarget, ctx);
-    });
+    .attr("cx", (o) => view.dotAt(o)[0])
+    .attr("cy", (o) => view.dotAt(o)[1]);
+  return withEvents(dots, ctx);
+}
+
+// is this marker the selected organisation, or the cluster that holds it?
+const selectedTest = (ctx, view) => {
+  const ringed =
+    ctx.sel != null && view.clustered ? selClusterId(ctx, view.z) : null;
+  return {
+    cluster: (c) =>
+      c.properties.cluster
+        ? c.properties.cluster_id === ringed
+        : c.properties.uniqueName === ctx.sel,
+    dot: (o) => o.d.uniqueName === ctx.sel,
+  };
+};
+
+function draw(g, camera, ctx) {
+  const view = viewOf(camera, ctx);
+  const isSelected = selectedTest(ctx, view);
+  joinClusters(layer(g, "clusters"), view.clusters, view, ctx, (c) =>
+    isSelected.cluster(c) ? "marker-selected" : "",
+  );
+  joinDots(layer(g, "dots"), view.dots, view, ctx, (o) =>
+    isSelected.dot(o) ? "marker-selected" : "",
+  );
+  // the camera moved: the veil and the markers in front follow
+  drawFront(g, view, ctx);
+}
+
+// The clusters of one zoom level that hold one or more of these
+// organisations. One pass over the clusters of the level, kept until the
+// organisations change.
+const NO_CLUSTERS = new Set();
+function clustersHolding(ctx, ids, z) {
+  const key = ids.join("\n");
+  if (ctx.frontCache.key !== key) ctx.frontCache = { key, byZ: new Map() };
+  if (!ctx.frontCache.byZ.has(z)) {
+    const wanted = new Set(ids);
+    const holding = new Set();
+    for (const c of ctx.index.getClusters([-180, -85, 180, 85], z)) {
+      if (!c.properties.cluster) continue; // an organisation outside a cluster
+      if (
+        ctx.index
+          .getLeaves(c.properties.cluster_id, Infinity)
+          .some((l) => wanted.has(l.properties.uniqueName))
+      )
+        holding.add(c.properties.cluster_id);
+    }
+    ctx.frontCache.byZ.set(z, holding);
+  }
+  return ctx.frontCache.byZ.get(z);
+}
+
+// The colour of the veil: the ground tone of the basemap (the setting
+// backgroundTone), as the veil of the print export.
+const veilFill = () => {
+  const tone = Math.round(SETTINGS.basemap.backgroundTone * 255);
+  return `rgb(${tone}, ${tone}, ${tone})`;
+};
+
+// The front of the overlay: the veil, and above it a second drawing of the
+// markers that must stand out. The markers below are not changed, so a new
+// row under the pointer costs one small join, not a new drawing of all
+// markers. A marker in front lies exactly on its marker below, and it takes
+// the pointer as that marker does.
+//
+// Two things put a marker in front:
+// - the row under the pointer in a list (ctx.hovered): its marker gets the
+//   mark "marker-hint". This is the echo of a list row. It shows with and
+//   without a veil;
+// - the highlight (ctx.highlight, src/lib/highlight.js): its markers show in
+//   front of the veil.
+// An organisation that is inside a cluster at this zoom level has no marker
+// of its own: its cluster shows in front in its place.
+// While the veil shows, the selected organisation (the open information box)
+// is in front too: it is the place that the reader comes from, for example
+// when the pointer is on a row of "Nearest organisations".
+//
+// The veil shows only when the highlight has a marker in the part of the map
+// that the reader can see. A veil with nothing in front of it would only
+// make the map dark.
+function drawFront(g, view, ctx) {
+  // the layers below must come first in the document
+  layer(g, "clusters");
+  layer(g, "dots");
+  const hovered = ctx.hovered != null ? ctx.hovered.peek() : null;
+  // the selected organisation keeps its own mark
+  const hint = hovered !== ctx.sel ? hovered : null;
+  const shown = ctx.highlight != null ? ctx.highlight.peek() : null;
+  const ids = new Set(shown?.ids ?? []);
+
+  const holding =
+    shown != null && view.clustered
+      ? clustersHolding(ctx, shown.ids, view.z)
+      : NO_CLUSTERS;
+  const hintCluster =
+    hint != null && view.clustered ? hintClusterId(ctx, hint, view.z) : null;
+  const inHighlight = {
+    cluster: (c) =>
+      c.properties.cluster
+        ? holding.has(c.properties.cluster_id)
+        : ids.has(c.properties.uniqueName),
+    dot: (o) => ids.has(o.d.uniqueName),
+  };
+  const isHint = {
+    cluster: (c) =>
+      c.properties.cluster
+        ? c.properties.cluster_id === hintCluster
+        : hint != null && c.properties.uniqueName === hint,
+    dot: (o) => hint != null && o.d.uniqueName === hint,
+  };
+  const isSelected = selectedTest(ctx, view);
+
+  // Is a marker of the highlight in the part of the map that shows? A
+  // function that gives no area says that the interface covers the map.
+  const { width, height } = ctx.map.svg.node().viewBox.baseVal;
+  let veiled = false;
+  if (shown != null) {
+    const area =
+      ctx.visibleRect != null ? ctx.visibleRect() : [0, 0, width, height];
+    if (area != null) {
+      const [x0, y0, x1, y1] = area;
+      const visible = ([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+      veiled =
+        view.clusters.some(
+          (c) => inHighlight.cluster(c) && visible(view.clusterAt(c)),
+        ) ||
+        view.dots.some((o) => inHighlight.dot(o) && visible(view.dotAt(o)));
+    }
+  }
+  layer(g, "veil")
+    .selectAll("rect")
+    .data([null])
+    .join("rect")
+    .attr("class", "map-veil")
+    .attr("width", width)
+    .attr("height", height)
+    .attr("fill", veilFill())
+    // The stylesheet shows the veil while the attribute is there: the
+    // strength, the fade and the delay are in .map-veil (global.css).
+    .attr("data-on", veiled ? "" : null);
+
+  // in front: the highlight, the row under the pointer and, with a veil,
+  // the selected organisation
+  const inFront = {
+    cluster: (c) =>
+      inHighlight.cluster(c) ||
+      isHint.cluster(c) ||
+      (veiled && isSelected.cluster(c)),
+    dot: (o) =>
+      inHighlight.dot(o) || isHint.dot(o) || (veiled && isSelected.dot(o)),
+  };
+  const front = layer(g, "front");
+  joinClusters(front, view.clusters.filter(inFront.cluster), view, ctx, (c) =>
+    isSelected.cluster(c)
+      ? "marker-selected"
+      : isHint.cluster(c)
+        ? "marker-hint"
+        : "",
+  );
+  joinDots(front, view.dots.filter(inFront.dot), view, ctx, (o) =>
+    isSelected.dot(o) ? "marker-selected" : isHint.dot(o) ? "marker-hint" : "",
+  );
 }

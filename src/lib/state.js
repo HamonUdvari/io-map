@@ -51,6 +51,29 @@ export const togglePin = (id) =>
     : [...pinnedOrgs.value, id]);
 export const clearPins = () => (pinnedOrgs.value = []);
 
+// The highlight of the map (the "veil"): some organisations show in front,
+// and a veil covers the basemap and all other markers. A part of the
+// interface gives its organisations (uniqueName) under the name of a source:
+//   setHighlight("pins", ids)   // these organisations
+//   setHighlight("pins")        // none: the source has nothing to show
+// The sources, their order and the switch of each one are in
+// src/lib/highlight.js. That file decides which source the map shows.
+// The source "list-hover" needs no call: it follows hoveredOrg.
+/** @type {import("@preact/signals").Signal<Record<string, string[]>>} */
+export const highlights = signal({});
+
+/**
+ * Give the organisations of one source of the highlight.
+ * @param {string} source
+ * @param {string[]} [ids]
+ */
+export function setHighlight(source, ids = []) {
+  const now = highlights.peek()[source] ?? [];
+  // the same organisations: no new value, so nothing draws again
+  if (now.length === ids.length && now.every((id, i) => id === ids[i])) return;
+  highlights.value = { ...highlights.peek(), [source]: [...ids] };
+}
+
 // The language link loads another page (issue #76). The reader keeps the
 // year, the filters, the selection and the pins: a click on a link with
 // data-keep-state saves them for this tab, and the next page takes them once.
