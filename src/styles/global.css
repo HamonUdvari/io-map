@@ -616,6 +616,33 @@
       &:has(.category-counts) {
         @apply px-0;
       }
+
+      /* The header of an open organisation: the title, then the pin and the
+         close cross. The circles are at the top of the row. On the sheet
+         they start 8px under the grabber. The desktop panel has no grabber:
+         they start where the round corner of the panel ends (its radius),
+         so the circles are not beside the curve.
+
+         The title is in the middle of the row (see .drawer-title for its
+         box). One rule gives the two cases:
+         - a title of one line is lower than the circles. The row is as high
+           as the circles, and the title is on their centre line: the title
+           and the circles read as one line of objects;
+           - a title of more lines is higher than the circles. The row is as
+           high as the title, so the title starts at the top of the row, a
+           little below the top of the circles (its optical space): the
+           title is a block, and the eye compares the top edges. */
+      &:has(.drawer-title) {
+        @apply items-start py-2;
+
+        @variant desktop {
+          @apply pt-(--radius-io-panel);
+        }
+
+        .drawer-header-title {
+          @apply self-center;
+        }
+      }
     }
 
     /* the header slot (Figma "Drawer header title"). It takes the free width
@@ -748,7 +775,19 @@
 
   /* the selected organisation's title in the drawer header (wraps) */
   .drawer-title {
-    @apply py-2 text-io-title font-bold;
+    @apply text-io-title font-bold;
+    /* The box of the title is the letters: from the top of the capital
+       letters of the first line to the baseline of the last line (a line
+       has space above and below its letters). The row can thus put the
+       letters, not the lines, beside the circles. A browser without this
+       property (Firefox) keeps the space of the lines: the result is some
+       px less exact.
+
+       The optical space above and below: a circle touches its top at one
+       point, a line of capital letters along its full width. At one
+       height, the letters look higher than the circle. The letters thus
+       start a little lower: 1/16 of the circle (2px for 32px). */
+    @apply py-[calc(var(--drawer-control-height)/16)] [text-box:trim-both_cap_alphabetic];
   }
 
   /* Selected organisation detail (Figma component "InfoBox"): photo, meta, about, anchor
@@ -1268,11 +1307,12 @@
   /* The two controls at the end of the header of an open organisation: the
      pin and the close cross (Figma "PinButton" kind=circle, "Drawer/Close"
      shape=circle). Each is an icon in a circle of 32px, with the line of the
-     chips. They stay on the first line of a title that wraps. A finger gets
-     a larger target (40px) than the circle. */
+     chips. They stay at the top of a title that wraps, at the height of its
+     capital letters (.drawer-header-row). A finger gets a larger target
+     (40px) than the circle. */
   .drawer-pin,
   .drawer-close {
-    @apply relative my-1 grid size-(--drawer-control-height) shrink-0 cursor-pointer place-items-center self-start rounded-full;
+    @apply relative grid size-(--drawer-control-height) shrink-0 cursor-pointer place-items-center self-start rounded-full;
     @apply border-(length:--infobox-line-width) border-io-neutral-950 text-io-neutral-950;
     @apply after:absolute after:-inset-1 after:content-[''];
     /* The states of the pointer (Figma property interaction), as on all
