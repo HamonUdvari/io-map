@@ -7,6 +7,7 @@ import {
   LOCALE_NAMES,
   DEFAULT_LOCALE,
 } from "../src/lib/locale.js";
+import { storyShown } from "../src/components/stories-site.ts";
 
 // The category colours and the look of a marker are settings. The pages write
 // them as CSS custom properties (src/components/Head.astro); the stories get
@@ -50,6 +51,9 @@ export default {
         document.documentElement.lang = context.globals.locale;
         setLocale(context.globals.locale);
       }
+      // the stories of the islands share the state of the site: a story that
+      // follows one of them starts with the start values
+      storyShown(context.id);
       return story();
     },
   ],

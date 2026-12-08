@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/preact-vite";
 import Aside from "./Aside";
+import { t } from "../lib/i18n.js";
 
 const meta = {
   title: "UI/Aside",
@@ -25,11 +26,34 @@ export const Interactive: Story = {
   },
 };
 
-// the note of the tab "Pinned" with no pins
+// The three notes of an empty list (ListEmpty), as [title, text]: the keys
+// of the words of the site.
+const NOTES = [
+  ["emptyPinsTitle", "emptyPinsText"],
+  ["emptyViewTitle", "emptyViewText"],
+  ["emptyPinsMatchTitle", "emptyPinsMatchText"],
+];
+
+// the note of the tab "Pinned" with no pins, in the language of the Storybook
 export const AboutPins: Story = {
-  args: {
-    title: "No pinned organisations",
-    children:
-      "A pin keeps an organisation on the map and in this list, also when a filter hides it. To pin one, open it and press the pin button.",
+  args: { title: "", children: "" },
+  // the words come from the site, not from the args
+  parameters: { controls: { disable: true } },
+  render: () => <Aside title={t(NOTES[0][0])}>{t(NOTES[0][1])}</Aside>,
+};
+
+// The note of the site with the longest text, in the language of the
+// Storybook. The note is 288px wide, as in the drawer on a small phone
+// (320px).
+export const LongestNote: Story = {
+  args: { title: "", children: "" },
+  // the words come from the site, not from the args
+  parameters: { controls: { disable: true } },
+  render: () => {
+    const [title, text] = NOTES.reduce((longest, note) =>
+      t(note[1]).length > t(longest[1]).length ? note : longest,
+    );
+    return <Aside title={t(title)}>{t(text)}</Aside>;
   },
+  decorators: [(Story) => <div class="w-72">{Story()}</div>],
 };

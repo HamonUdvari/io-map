@@ -48,3 +48,9 @@ export const InCircle: Story = {
     );
   },
 };
+
+// in a circle and pinned: the circle is dark, as a selected tab
+export const InCirclePinned: Story = {
+  ...InCircle,
+  args: { ...InCircle.args, pinned: true },
+};

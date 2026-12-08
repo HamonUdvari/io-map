@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/preact-vite";
 import { useArgs } from "storybook/preview-api";
 import Tabs from "./Tabs";
+import { t } from "../lib/i18n.js";
+import { ORGANISATIONS } from "./stories-data";
 
 const meta = {
   title: "UI/Tabs",
@@ -55,4 +57,30 @@ export const ThreeTabs: Story = {
     value: "month",
     onChange: () => {},
   },
+};
+
+// The tabs of the list with the words of the site, in the language of the
+// Storybook, and the largest number that the second tab can show: all the
+// organisations of the dataset are pinned. The tabs are 288px wide, as in
+// the drawer on a small phone (320px).
+export const ListTabs: Story = {
+  args: { ...Interactive.args, value: "pinned" },
+  render: (args) => {
+    const [, updateArgs] = useArgs();
+    return (
+      <Tabs
+        {...args}
+        legend={t("showing")}
+        options={[
+          { value: "in-view", label: t("inView") },
+          {
+            value: "pinned",
+            label: t("pinned", { count: ORGANISATIONS.length }),
+          },
+        ]}
+        onChange={(value) => updateArgs({ value })}
+      />
+    );
+  },
+  decorators: [(Story) => <div class="w-72">{Story()}</div>],
 };

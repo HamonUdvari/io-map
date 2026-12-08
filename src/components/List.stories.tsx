@@ -8,7 +8,8 @@ import ListControls, { type ListTab } from "./ListControls";
 import ListEmpty, { type ListEmptyKind } from "./ListEmpty";
 import ListFooter from "./ListFooter";
 import Table from "./Table";
-import { pointsIn, categoryKey, nameMatches } from "../lib/orgs.js";
+import { pointsIn, categoryKey, nameMatches, nameOf } from "../lib/orgs.js";
+import { t, compareNames } from "../lib/i18n.js";
 
 // The list of the drawer in one story, composed as on the site: the counts,
 // the section "Showing" (name filter and tabs), the rows, and what an empty
@@ -24,18 +25,24 @@ function ListExample({
   startQuery?: string;
   startPinned?: boolean;
 }) {
-  const all = useMemo(
+  // the first 40 organisations by their English name: the same ones in the
+  // two languages. The list shows them by their name in the language of the
+  // Storybook.
+  const first = useMemo(
     () =>
       pointsIn(2025)
         .sort((a: any, b: any) => a.nameEN.localeCompare(b.nameEN))
         .slice(0, 40),
     [],
   );
+  const all = [...first].sort((a: any, b: any) =>
+    compareNames(nameOf(a), nameOf(b)),
+  );
   const drawer = useSignal<DrawerState>("open");
   const query = useSignal(startQuery);
   const tab = useSignal<ListTab>(startTab);
   const pins = useSignal<string[]>(
-    startPinned ? [3, 5, 10].map((i) => all[i].uniqueName) : [],
+    startPinned ? [3, 5, 10].map((i) => first[i].uniqueName) : [],
   );
 
   const showPinned = tab.value === "pinned";
@@ -64,7 +71,7 @@ function ListExample({
         titleId={titleId}
         header={
           <CategoryCounts
-            title="Organisations"
+            title={t("listTitle")}
             titleId={titleId}
             all={{ count: visible.length, total: all.length }}
             counts={categoryList().map((c) => ({
@@ -86,7 +93,7 @@ function ListExample({
         <Table
           items={visible.map((d: any) => ({
             id: d.uniqueName,
-            name: d.nameEN,
+            name: nameOf(d),
             category: categoryKey(d),
             pinned: pins.value.includes(d.uniqueName),
           }))}
