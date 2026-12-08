@@ -1064,7 +1064,12 @@
   }
 
   .table-item {
-    @apply list-row items-center px-2;
+    /* The parts of a row stand on the first line of the name. A name can
+       have more lines: its dot, its info at the right and its pin then stay
+       at the top with the first line, not in the middle of the row. The name
+       and the info share a baseline. min-h: a row of one line is as high as
+       its dot and the row space (32px). */
+    @apply list-row min-h-8 items-baseline px-2;
     /* the first row is light, the second is grey: a list comes after a grey
        ground (its heading and its controls), so a light first row gives a
        clear edge between the two */
@@ -1106,8 +1111,13 @@
     }
 
     .table-item-dot {
+      /* The dot is at the top of the row, and its centre is on the centre of
+         the first line of the name: the space that a line is higher than the
+         dot goes half above the dot (1lh is the height of one line). */
+      --dot-size: calc(var(--spacing) * 5); /* 20px */
+      @apply mt-[calc((1lh-var(--dot-size))/2)] self-start;
       /* Figma map-node at 75%; categoryless organisations get the dark dot */
-      @apply size-5 shrink-0 rounded-full bg-io-neutral-950/75;
+      @apply size-(--dot-size) shrink-0 rounded-full bg-io-neutral-950/75;
 
       &[data-category="pr"] {
         @apply bg-io-pr-500/75;
@@ -1132,7 +1142,7 @@
 
     /* rows with a pin toggle: the clickable part moves into this element */
     .table-item-main {
-      @apply flex min-w-0 grow items-center gap-2;
+      @apply flex min-w-0 grow items-baseline gap-2;
 
       &[role="button"] {
         @apply cursor-pointer select-none;
@@ -1140,13 +1150,18 @@
     }
 
     /* The pin button of a row. It is as high as the row and 32px wide, and
-       its icon ends at the right edge of the row content. On a device with a
-       pointer it shows on the row under the pointer, on keyboard focus, and
-       on a pinned row: 400 rows do not each carry an icon. A device with no
-       hover gets no hidden control: a row that is not pinned has no pin
-       there, and the pin button of the information box does the work. */
+       its icon ends at the right edge of the row content. The icon (16px) is
+       at the top, with its centre on the centre of the first line of the
+       name: the space above it is the row space (the button covers it) and
+       half of the space that a line is higher than the icon. On a device
+       with a pointer it shows on the row under the pointer, on keyboard
+       focus, and on a pinned row: 400 rows do not each carry an icon. A
+       device with no hover gets no hidden control: a row that is not pinned
+       has no pin there, and the pin button of the information box does the
+       work. */
     .table-item-pin {
       @apply -my-1.5 -me-2 w-8 self-stretch opacity-0;
+      @apply items-start pt-[calc(var(--spacing)*1.5+(1lh-var(--spacing)*4)/2)];
       @apply transition-opacity duration-150 motion-reduce:transition-none;
 
       &[aria-pressed="true"] {
