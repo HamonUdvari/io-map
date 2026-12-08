@@ -34,6 +34,10 @@ const NO_ADDRESS = "informationunavailable";
 const hasAddress = (s) =>
   hasContent(s) && String(s).trim().toLowerCase() !== NO_ADDRESS;
 
+// the sheet writes "vacant" as the representative when the seat is empty: a
+// state, not a name
+const isVacant = (s) => String(s).trim().toLowerCase() === "vacant";
+
 // one organisation's rows, oldest first (stable sort: same-year rows keep the
 // sheet's chronological order)
 const orgRows = (id) =>
@@ -44,11 +48,28 @@ const addressOf = (row) =>
     ? row.addressInfoboxDisplay
     : row.addressOSM;
 
+// The year in which an empty seat started: the first year of the run of
+// "vacant" rows that ends at `row` (one of `history`). A row with no value
+// does not end the run.
+const vacantSince = (history, row) => {
+  let since = row.year;
+  for (let i = history.indexOf(row); i >= 0; i--) {
+    const name = history[i].representativeName;
+    if (!hasContent(name)) continue;
+    if (!isVacant(name)) break;
+    since = history[i].year;
+  }
+  return since;
+};
+
 // Header/meta content for one organisation (by uniqueName), as of `year`. A
 // field falls back to the latest row that has a value, so a sparse row does
 // not blank the meta block. The year of that row comes with the value
 // (addressYear, representativeYear): the infobox says "last known" when the
 // value is not from the viewed year.
+// An empty seat is not a name (issue #65). `representative` is then a
+// sentence with the year in which the seat became empty. `representativeVacant`
+// is then true, and the infobox does not say "last known".
 export function orgInfo(id, year) {
   const history = orgRows(id);
   if (history.length === 0) return null;
@@ -79,6 +100,8 @@ export function orgInfo(id, year) {
   const representativeRow = history
     .filter((d) => d.year <= at && hasContent(d.representativeName))
     .at(-1);
+  const representativeVacant =
+    representativeRow != null && isVacant(representativeRow.representativeName);
   // One uniqueName can hold an organisation and the one before it (the GATT,
   // then the WTO), each with its description: the latest one up to the
   // described year. Before the first description: the first.
@@ -100,10 +123,13 @@ export function orgInfo(id, year) {
     address,
     addressYear: addressRow ? addressRow.year : null,
     building: buildingRow ? buildingRow.locationBuilding : null,
-    representative: representativeRow
-      ? representativeRow.representativeName
-      : null,
+    representative: representativeVacant
+      ? sentence("factRepresentativeVacant", {
+          year: vacantSince(history, representativeRow),
+        })
+      : (representativeRow?.representativeName ?? null),
     representativeYear: representativeRow ? representativeRow.year : null,
+    representativeVacant,
     activity: `${history[0].year}–${history.at(-1).year}`,
     description: descriptionRow ? descriptionRow.description : null,
     at, // the year the meta actually describes (latest row <= viewed year)
@@ -226,7 +252,7 @@ const eventTitle = (row, previous) => {
         : sentence("eventAddressChangePlain");
     case "representativeChange":
       // the sheet records a vacated seat as a representativeChange to "vacant"
-      if (String(row.representativeName).trim().toLowerCase() === "vacant")
+      if (isVacant(row.representativeName))
         return sentence("eventRepresentativeVacant");
       return hasContent(row.representativeName)
         ? sentence("eventRepresentativeChange", {

@@ -17,9 +17,12 @@ export type OrgInfo = {
   /** the year of the row that gives the address */
   addressYear?: number | null;
   building?: string | null;
+  /** the name of the representative, or the sentence for an empty seat */
   representative?: string | null;
   /** the year of the row that gives the representative */
   representativeYear?: number | null;
+  /** the seat is empty: `representative` is a state, not a name */
+  representativeVacant?: boolean;
   activity: string;
   description?: string | null;
   /** the year the meta describes (latest row <= viewed year) */
@@ -114,6 +117,16 @@ export default function InfoBox({
   // before the first mention there IS no known state — showing the future
   // first row's address/people as current would be wrong
   const known = status.kind !== "not-yet";
+  // The row of the representative. An empty seat ("vacant since") is a state
+  // of an organisation that is in Geneva in the viewed year. In a year in
+  // which the organisation is not there (closed, ended, a gap in the
+  // sources) the sentence would say a past thing in the present: the row is
+  // left out then. A last known name still shows.
+  const inGeneva = status.kind.startsWith("present");
+  const showRepresentative =
+    known &&
+    info.representative != null &&
+    (inGeneva || !info.representativeVacant);
   // a year in the status text links to its entry in the timeline, when the
   // timeline has one (a year without an event or a note has no entry)
   const timelineYears = new Set(groups.map((group) => group.year));
@@ -187,10 +200,12 @@ export default function InfoBox({
         )}
         <dt>{t("factSources")}</dt>
         <dd>{info.activity}</dd>
-        {known && info.representative != null && (
+        {showRepresentative && (
           <>
+            {/* an empty seat is a state, not a last known name: the value
+                says since which year, and the label has no year */}
             <dt>
-              {current(info.representativeYear)
+              {info.representativeVacant || current(info.representativeYear)
                 ? t("factRepresentative")
                 : t("factLastRepresentative", {
                     year: info.representativeYear ?? "",

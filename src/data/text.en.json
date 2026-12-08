@@ -101,7 +101,8 @@
     "statusClosedBack": "Closed in {year}, back in {back}",
     "statusEnded": "Ended in {year}",
     "statusNoInformation": "No information after {year}",
-    "statusGap": "Not recorded between {before} and {after}"
+    "statusGap": "Not recorded between {before} and {after}",
+    "factRepresentativeVacant": "Representation vacant since {year}"
   },
   "regions": {
     "regionAustraliaAndNewZealand": "Australia and New Zealand",

@@ -83,3 +83,11 @@ export const NotOnMap: StoryObj<{ name: string; year: number }> = {
   ...Interactive,
   args: { name: "Bulgaria", year: 1954 },
 };
+
+// An empty seat of a representation (issue #65). The row "Representative"
+// says since which year the seat is empty. The row of the year 2005 has no
+// value: the box uses the row of 2004.
+export const VacantSeat: StoryObj<{ name: string; year: number }> = {
+  ...Interactive,
+  args: { name: "Central African Republic", year: 2005 },
+};

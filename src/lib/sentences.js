@@ -1,5 +1,6 @@
 // The sentences of the information box: one template for each event of the
-// timeline and for each status. The words are settings (group "sentences" in
+// timeline, for each status, and for the empty seat of a representation in
+// the facts. The words are settings (group "sentences" in
 // src/data/text.en.json and src/data/text.fr.json), so the team can change
 // them in the CMS, without a change of the code (issues #68, #53 and #76).
 //
@@ -48,6 +49,8 @@ export const SENTENCES = {
   statusEnded: ["year"],
   statusNoInformation: ["year"],
   statusGap: ["before", "after"],
+  // the value of the fact "Representative" when the seat is empty
+  factRepresentativeVacant: ["year"],
 };
 
 const PLACEHOLDER = /(\{[^{}]*\})/;

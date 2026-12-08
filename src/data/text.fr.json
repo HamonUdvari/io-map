@@ -101,7 +101,8 @@
     "statusClosedBack": "Fermeture en {year}, retour en {back}",
     "statusEnded": "Fin en {year}",
     "statusNoInformation": "Pas d’information après {year}",
-    "statusGap": "Pas de mention entre {before} et {after}"
+    "statusGap": "Pas de mention entre {before} et {after}",
+    "factRepresentativeVacant": "Représentation vacante depuis {year}"
   },
   "regions": {
     "regionAustraliaAndNewZealand": "Australie et Nouvelle-Zélande",

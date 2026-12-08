@@ -161,8 +161,9 @@ const CATEGORY_FIELDS = [
 ];
 
 // The sentences of the information box (src/lib/sentences.js): one text for
-// each event of the timeline and for each status. A sentence can have
-// placeholders in braces; the hint of the field lists them.
+// each event of the timeline, for each status, and for the empty seat of a
+// representation. A sentence can have placeholders in braces; the hint of the
+// field lists them.
 /** @type {SettingField[]} */
 const SENTENCE_FIELDS = [
   ["eventAddressChange", "Event: new address"],
@@ -196,6 +197,7 @@ const SENTENCE_FIELDS = [
   ["statusEnded", "Status: ended in other entries"],
   ["statusNoInformation", "Status: no information"],
   ["statusGap", "Status: gap in the sources"],
+  ["factRepresentativeVacant", "Fact: representative, seat vacant"],
 ].map(([key, label]) => {
   const placeholders = SENTENCES[key].map((name) => `{${name}}`);
   return {
