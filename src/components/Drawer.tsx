@@ -10,6 +10,11 @@ export type DrawerState = "closed" | "half" | "open";
 // Below it, the drawer is a bottom sheet.
 export const DRAWER_PANEL_QUERY = "(min-width: 80rem)";
 
+// The drawer sends this event on its element when the height of the half
+// detent changes (the counts of the list have a label on two lines, or no
+// more). See sheetRestHeight.
+export const DRAWER_REST_EVENT = "drawer-rest-change";
+
 // The height of the sheet that shows at a detent, in px, from sizes that do
 // not change with the content: the half detent (a fixed height, or the height
 // of the counts of the list when that is more), and the smallest header for
@@ -126,8 +131,13 @@ export default function Drawer({
   // --drawer-rest. The CSS takes it when it is more than the fixed height of
   // the detent (a label of the counts on two lines). A header with no mark
   // (an open organisation) keeps the last value, so the sheet does not move
-  // when an organisation opens. The first measure puts the sheet at its place
-  // with no slide: the page does not start with a sheet that moves.
+  // when an organisation opens. (A page that starts with an open organisation
+  // has no value yet: the sheet takes its place when the list shows.) The
+  // first measure puts the sheet at its place with no slide: the page does
+  // not start with a sheet that moves. A change of the value changes no size
+  // that an observer can see, so the drawer sends the event
+  // DRAWER_REST_EVENT: code that reads the rest height (the limits of the
+  // map) reads it again.
   useEffect(() => {
     const el = root.current;
     const head = headerEl.current;
@@ -144,11 +154,13 @@ export default function Drawer({
           : mark.getBoundingClientRect().bottom - top;
       el.style.setProperty("--drawer-peek", `${peek}px`);
       const rest = head.querySelector("[data-drawer-rest]");
-      if (rest != null)
-        el.style.setProperty(
-          "--drawer-rest",
-          `${rest.getBoundingClientRect().bottom - top}px`,
-        );
+      if (rest != null) {
+        const height = `${rest.getBoundingClientRect().bottom - top}px`;
+        if (el.style.getPropertyValue("--drawer-rest") !== height) {
+          el.style.setProperty("--drawer-rest", height);
+          el.dispatchEvent(new CustomEvent(DRAWER_REST_EVENT));
+        }
+      }
       if (first) {
         // the read makes the browser apply the place before the transition
         // comes back

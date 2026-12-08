@@ -21,7 +21,11 @@ import { tonedTileHref } from "../lib/tile-tone.js";
 import { createGenevaMap, basemapForYear } from "../../docs/lib/geneva-map.js";
 import { attachMarkers } from "../lib/markers.js";
 import { BOUNDS_PARAMS, viewLimitsFor, startView } from "../lib/map-bounds.js";
-import { DRAWER_PANEL_QUERY, sheetRestHeight } from "./Drawer";
+import {
+  DRAWER_PANEL_QUERY,
+  DRAWER_REST_EVENT,
+  sheetRestHeight,
+} from "./Drawer";
 import editions from "../../docs/data/siegfried-editions.json";
 import layersData from "../../docs/data/swisstopo-layers.json";
 
@@ -193,15 +197,23 @@ export default function MapCanvas({
     // end of the gesture, so a live drag-resize does not refetch tiles on
     // each frame.
     let pending: ReturnType<typeof setTimeout>;
-    const ro = new ResizeObserver(() => {
+    const limitsSoon = () => {
       clearTimeout(pending);
       if (touched) pending = setTimeout(applyLimits, 150);
       else applyLimits();
-    });
+    };
+    const ro = new ResizeObserver(limitsSoon);
     ro.observe(hostEl);
+    // The drawer also says when the height of its half detent changes: that
+    // changes the visible part of the map, but no size that the observer sees.
+    let watchedDrawer: Element | null = null;
     const watchDrawer = () => {
       const drawerEl = document.querySelector(".drawer");
-      if (drawerEl) ro.observe(drawerEl);
+      if (drawerEl) {
+        ro.observe(drawerEl);
+        drawerEl.addEventListener(DRAWER_REST_EVENT, limitsSoon);
+        watchedDrawer = drawerEl;
+      }
       return drawerEl != null;
     };
     const drawerWait = new MutationObserver(
@@ -363,6 +375,7 @@ export default function MapCanvas({
     return () => {
       ro.disconnect();
       drawerWait.disconnect();
+      watchedDrawer?.removeEventListener(DRAWER_REST_EVENT, limitsSoon);
       hostEl.removeEventListener("pointerdown", onPointer, { capture: true });
       hostEl.removeEventListener("wheel", onWheel, { capture: true });
       drawerObserver.disconnect();
