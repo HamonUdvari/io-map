@@ -23,7 +23,8 @@ export const AsLink: Story = {
   },
 };
 
-// the 30px circle variant (Figma Round Button) — compose .button-round in
+// the circle variant (Figma Round Button), as high as the controls on the
+// map — compose .button-round in
 export const Round: Story = {
   args: { children: "+", class: "button-round" },
 };

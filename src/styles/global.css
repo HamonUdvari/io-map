@@ -86,6 +86,13 @@
      close cross. */
   --drawer-inset: calc(var(--spacing) * 4); /* 16px */
 
+  /* The controls on the map: the title, the language link, the timeline, the
+     category chips and the zoom buttons. One height for all of them, and one
+     space before and after the text of a button. The controls in the drawer
+     (the name filter, the tabs) are smaller: 32px. */
+  --control-height: calc(var(--spacing) * 10); /* 40px */
+  --control-inset: calc(var(--spacing) * 3); /* 12px */
+
   --color-primary: var(--color-io-neutral-50);
   --color-onprimary: var(--color-io-neutral-950);
 }
@@ -171,22 +178,26 @@
 
   /* typography only — filter buttons may differentiate later */
 
+  /* A pill with the height of the controls on the map. The label is in the
+     centre. min-h, not h: a label that needs two lines makes the button
+     higher (a narrow phone, a larger text size of the reader). */
   .button {
     @apply text-io-base font-bold;
     @apply bg-primary text-onprimary;
-    @apply p-2;
-    @apply rounded-full;
-    @apply inline-block;
+    @apply inline-flex min-h-(--control-height) items-center justify-center text-center;
+    @apply px-(--control-inset) py-1;
+    @apply rounded-io-pill;
     /* real <button>s default to cursor:default — links get pointer from the
        UA; make both variants signal clickability the same way */
     @apply cursor-pointer;
   }
 
-  /* Figma "Round Button": a 30px circle variant — compose with .button.
-     The glyph behaves like an icon: no leading, and (Chrome-only progressive
-     enhancement) text-box trims the half-leading so the ink itself centers. */
+  /* Figma "Round Button": a circle with the height of the controls on the
+     map — compose with .button. The glyph behaves like an icon: no leading,
+     and (Chrome-only progressive enhancement) text-box trims the half-leading
+     so the ink itself centers. */
   .button-round {
-    @apply inline-flex size-7.5 items-center justify-center p-0;
+    @apply size-(--control-height) p-0;
     @apply leading-none;
     @apply [text-box:trim-both_cap_alphabetic];
   }
@@ -197,7 +208,7 @@
      those of the round buttons of the drawer header: a light tint under the
      pointer, dark and a little smaller while it is pressed. */
   .button-outline {
-    @apply inline-flex min-h-8 items-center justify-center px-4 py-0 text-center;
+    @apply min-h-8 px-4 py-0;
     @apply border-(length:--infobox-line-width) border-io-neutral-950 bg-io-neutral-50 text-io-neutral-950;
     @apply transition-[background-color,color,scale] duration-100 motion-reduce:transition-none;
 
@@ -255,7 +266,7 @@
        item that does not fit beside the timeline on a narrower window: the
        browser then moves all of them to a second, centred line. No breakpoint:
        the content decides (the labels will change with the CMS and in French).
-       The box is one line high (h-10, the height of the timeline): the second
+       The box is one line high (the height of the controls): the second
        line hangs below the navigation, beside the panel, so the panel keeps
        its place. px-2 keeps the distance to the panel and to the language
        button. */
@@ -263,7 +274,7 @@
       @apply contents;
 
       @variant desktop {
-        @apply flex h-10 min-w-0 flex-wrap content-start items-start justify-center gap-2 px-2;
+        @apply flex h-(--control-height) min-w-0 flex-wrap content-start items-start justify-center gap-2 px-2;
         grid-area: controls;
       }
     }
@@ -282,8 +293,10 @@
       grid-area: filters;
     }
 
+    /* the code of the other language (two letters), in a circle */
     .nav-lang {
       @apply pointer-events-auto mr-(--page-px) justify-self-end;
+      @apply w-(--control-height) px-0;
       grid-area: lang;
     }
   }
@@ -291,7 +304,7 @@
   /* Year slider (Figma year-range): pill shell, bold-12 endpoint labels, track
      line, draggable year thumb (dark pill, bold 16) */
   .timeline {
-    @apply flex h-10 items-center gap-1 rounded-io-pill bg-io-neutral-50 px-4 py-2;
+    @apply flex h-(--control-height) items-center gap-1 rounded-io-pill bg-io-neutral-50 px-(--control-inset) py-2;
     @apply tabular-nums; /* year widths stay constant as digits change */
 
     /* tablet+ only: cap the pill at 380px; base stays full width */
@@ -356,7 +369,7 @@
 
     .category-filter-item {
       @apply flex min-w-10 shrink-0 cursor-pointer items-center justify-center gap-2;
-      @apply rounded-io-pill bg-io-neutral-50 p-3;
+      @apply min-h-(--control-height) rounded-io-pill bg-io-neutral-50 px-(--control-inset) py-1;
       @apply text-io-sm font-bold whitespace-nowrap select-none;
       /* contain the absolutely-positioned sr-only checkbox — otherwise its
          containing block is the page and a scrolled-off pill's input widens
@@ -1168,9 +1181,9 @@
      regular, bold and their italics. In the dialog of the map page and on
      the page /about/. */
   .about {
-    /* the bar of the title: the pill (35px) and the page space above and
-       below it */
-    --about-bar: calc(var(--page-py) * 2 + var(--spacing) * 8.75);
+    /* the bar of the title: the pill (the height of a control) and the page
+       space above and below it */
+    --about-bar: calc(var(--page-py) * 2 + var(--control-height));
 
     @apply flex flex-col gap-6 pb-16;
 
@@ -1194,11 +1207,12 @@
        column of 600px in the middle of the page (the third column is
        empty and has the width of the first one). The space at the two sides
        is inside the section, because the line goes to the edges. The text
-       starts under the text of the title pill. */
+       starts under the text of the title pill: the space of the header and
+       the space in the pill. */
     .about-section {
       /* a link to a section stops below the bar of the title */
       @apply scroll-mt-(--about-bar) border-t-(length:--infobox-line-width) border-io-neutral-950;
-      @apply grid gap-y-3 px-[calc(var(--page-px)+var(--spacing)*2)] pt-3 pb-8;
+      @apply grid gap-y-3 px-[calc(var(--page-px)+var(--control-inset))] pt-3 pb-8;
       @apply [counter-increment:section] [counter-reset:sub_subsub];
 
       @variant desktop {
