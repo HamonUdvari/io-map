@@ -88,10 +88,14 @@
 
   /* The controls on the map: the title, the language link, the timeline, the
      category chips and the zoom buttons. One height for all of them, and one
-     space before and after the text of a button. The controls in the drawer
-     (the name filter, the tabs) are smaller: 32px. */
+     space before and after the text of a button. */
   --control-height: calc(var(--spacing) * 10); /* 40px */
   --control-inset: calc(var(--spacing) * 3); /* 12px */
+
+  /* The controls in the drawer are smaller. One height for all of them: the
+     name filter, the tabs, the buttons of a list, the pin and the close
+     cross of an open organisation, and the chips "In this infobox". */
+  --drawer-control-height: calc(var(--spacing) * 8); /* 32px */
 
   --color-primary: var(--color-io-neutral-50);
   --color-onprimary: var(--color-io-neutral-950);
@@ -276,7 +280,7 @@
      tabs and of the name filter (32px), for an action in a list — compose
      with .button. The label is in the centre. */
   .button-outline {
-    @apply min-h-8 px-4 py-0;
+    @apply min-h-(--drawer-control-height) px-4 py-0;
     @apply border-(length:--infobox-line-width) border-io-neutral-950 bg-io-neutral-50 text-io-neutral-950;
   }
 
@@ -789,8 +793,12 @@
          the chips must not make the box wider than the drawer. */
       @apply overflow-x-auto contain-inline-size;
 
+      /* A chip has the height of the other controls of the drawer, and its
+         text is in the middle. The space beside the text is small: the three
+         chips must fit on one line, also with the longer French labels. */
       a {
-        @apply shrink-0 border-(length:--infobox-line-width) border-io-neutral-950 p-1 text-io-base font-normal whitespace-nowrap;
+        @apply flex min-h-(--drawer-control-height) shrink-0 items-center gap-1 px-1;
+        @apply border-(length:--infobox-line-width) border-io-neutral-950 text-io-base font-normal whitespace-nowrap;
         /* the states of the pointer, as a button, and no text to select */
         @apply select-none;
         @apply control-states;
@@ -805,8 +813,8 @@
     }
 
     .infobox-section {
-      /* anchor jumps land below the sticky chip bar (~35px + air), not
-         under it */
+      /* anchor jumps land below the sticky chip bar (40px: a chip and the
+         space of the bar) with some air, not under it */
       @apply scroll-mt-12;
 
       h3 {
@@ -884,7 +892,7 @@
      high, the funnel icon and a muted placeholder. The outline makes it a
      field with an edge, so the edge is what aligns with the rows. */
   .text-filter {
-    @apply flex h-8 items-center gap-2 rounded-io-pill bg-io-neutral-50 px-3;
+    @apply flex h-(--drawer-control-height) items-center gap-2 rounded-io-pill bg-io-neutral-50 px-3;
     @apply border-(length:--infobox-line-width) border-io-neutral-950;
     @apply cursor-text;
 
@@ -916,7 +924,9 @@
 
     .tabs-item {
       /* relative: the radio button and the larger target stay inside */
-      @apply relative grid min-h-7.5 cursor-pointer place-items-center px-3 select-none;
+      /* the height of a drawer control, less the line of the frame above
+         and below */
+      @apply relative grid min-h-[calc(var(--drawer-control-height)-var(--infobox-line-width)*2)] cursor-pointer place-items-center px-3 select-none;
       @apply text-center text-io-base text-io-neutral-950;
       @apply first-of-type:rounded-s-full last-of-type:rounded-e-full;
       /* a finger gets a larger target (40px) than the frame */
@@ -1240,7 +1250,7 @@
      a larger target (40px) than the circle. */
   .drawer-pin,
   .drawer-close {
-    @apply relative my-1 grid size-8 shrink-0 cursor-pointer place-items-center self-start rounded-full;
+    @apply relative my-1 grid size-(--drawer-control-height) shrink-0 cursor-pointer place-items-center self-start rounded-full;
     @apply border-(length:--infobox-line-width) border-io-neutral-950 text-io-neutral-950;
     @apply after:absolute after:-inset-1 after:content-[''];
     /* The states of the pointer (Figma property interaction), as on all
