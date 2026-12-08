@@ -43,28 +43,43 @@ export function unitTranslateExtent([w, s, e, n]) {
 
 export const GENEVA_BBOX = [5.9, 46.05, 6.4, 46.42]; // greater Geneva, within swisstopo coverage
 
-// The v3 basemap rule: Zeitreise map editions before the national map 1:25,000 has
-// Geneva coverage (1956), the national map from then on. Notebooks load the two JSON
-// files via FileAttachment and pass them in (lib modules can't use FileAttachment).
+// The v3 basemap rule: the Siegfried map (the detailed sheets 1:25,000 of their time)
+// before the national map 1:25,000 has Geneva coverage (1956), the national map from
+// then on. Notebooks load the two JSON files via FileAttachment and pass them in (lib
+// modules can't use FileAttachment). `editions` are the edition years of the Siegfried
+// map around Geneva (docs/data/siegfried-editions.json).
+//
+// Why not the swisstopo mosaic of all map series (ch.swisstopo.zeitreihen, issue #97): it
+// changes the series with the tile level. Up to level 13 it fills the places that have
+// no detailed sheet with a coarser map 1:100,000, and at level 14 it returns only that
+// coarser map. The Siegfried layer has one map at all its levels. Where no sheet exists,
+// its tile is transparent: an area of empty paper (the site paints it in the ground
+// tone, see tile-tone.js). Its last time value is 1949, so the years 1950 to 1955 show
+// the last edition. Its tile levels end at 17.
 export function basemapForYear(year, {editions, layersData}) {
   const pk25 = layersData["ch.swisstopo.pixelkarte-farbe-pk25.noscale"];
   if (year < pk25.times[0]) {
     const shownYear = editions.findLast(t => t <= year) ?? editions[0];
-    return wmtsLayer({label: "Map editions — Zeitreise", id: "ch.swisstopo.zeitreihen",
-                      ext: "png", time: `${shownYear}1231`, shownYear, times: editions});
+    return wmtsLayer({label: "Siegfried map", id: "ch.swisstopo.hiks-siegfried",
+                      ext: "png", time: `${shownYear}`, shownYear, times: editions, maxZoom: 17});
   }
   const shownYear = pk25.times.findLast(t => t <= year);
   return wmtsLayer({label: "National map 1:25,000", id: "ch.swisstopo.pixelkarte-farbe-pk25.noscale",
                     ext: pk25.ext, time: `${shownYear}`, shownYear, times: pk25.times});
 }
 
-function wmtsLayer({label, id, ext, time, shownYear, times}) {
+// `maxZoom`: the last tile level of the layer. A view past it shows the tiles of that
+// level, enlarged.
+function wmtsLayer({label, id, ext, time, shownYear, times, maxZoom = 18}) {
   return {
-    label, id, ext, time, shownYear, times,
+    label, id, ext, time, shownYear, times, maxZoom,
     timeKey: `${id}/${time}`,
     url: (x, y, z) => `https://wmts.geo.admin.ch/1.0.0/${id}/default/${time}/3857/${z}/${x}/${y}.${ext}`
   };
 }
+
+// The tile level for a view of scale `k` (the level that d3-tile takes).
+const tileLevel = (k) => Math.round(Math.max(Math.log2(k / 256), 0));
 
 /** @param {{width?: number, height?: number, center?: number[], zoom?: number,
  *  minZoom?: number, maxZoom?: number, bw?: boolean, extent?: number[] | null,
@@ -211,6 +226,9 @@ export function createGenevaMap({
   // the view expands.
   function ensureTiles(t) {
     if (!layer) return null;
+    // past the last level of the layer: its tiles, enlarged (a request for a
+    // level that the layer does not have would fail)
+    tile.zoomDelta(Math.min(0, (layer.maxZoom ?? Infinity) - tileLevel(t.k)));
     const tiles = tile.scale(t.k).translate([t.x, t.y])();
     const z = tiles.length ? tiles[0][2] : 0;
     const lv = levelFor(layer.timeKey, z);

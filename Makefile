@@ -54,7 +54,11 @@ geocode-retry:
 geocode-audit:
 	node scripts/geocode-audit.js
 
-# Detect the years in which the swisstopo Zeitreise basemap actually changed around Geneva
+# Detect the years in which the swisstopo Siegfried map (the basemap before 1956) changed around Geneva
+siegfried-editions:
+	node scripts/siegfried-editions.js
+
+# The same for the swisstopo Zeitreise mosaic (only the notebook zoomable-geneva-zeitreise-tiles uses it)
 zeitreise-editions:
 	node scripts/zeitreise-editions.js
 
@@ -91,4 +95,4 @@ print-export:
 print-composite:
 	node scripts/export-print.js --composite-only --out "$(PRINT_OUT)"
 
-.PHONY: dl-maps data clean-data correct-data process-upload data-diff geocode geocode-retry geocode-audit zeitreise-editions swisstopo-layers print-export print-composite
+.PHONY: dl-maps data clean-data correct-data process-upload data-diff geocode geocode-retry geocode-audit siegfried-editions zeitreise-editions swisstopo-layers print-export print-composite

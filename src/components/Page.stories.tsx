@@ -3,6 +3,7 @@ import { useEffect, useMemo } from "preact/hooks";
 import { useSignal } from "@preact/signals";
 import { signal } from "@preact/signals-core";
 import MapCanvas from "./MapCanvas";
+import { YEAR_FIRST, YEAR_LAST } from "./Timeline";
 import FilterPanel from "./FilterPanel";
 import TextFilter from "./TextFilter";
 import Table from "./Table";
@@ -44,7 +45,9 @@ export default meta;
 export const Site: StoryObj<{ year: number }> = {
   args: { year: 2025 },
   argTypes: {
-    year: { control: { type: "range", min: 1844, max: 2026, step: 1 } },
+    year: {
+      control: { type: "range", min: YEAR_FIRST, max: YEAR_LAST, step: 1 },
+    },
   },
   render: (args) => <PageView year={args.year} />,
 };

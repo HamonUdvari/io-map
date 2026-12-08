@@ -22,7 +22,7 @@ import { createGenevaMap, basemapForYear } from "../../docs/lib/geneva-map.js";
 import { attachMarkers } from "../lib/markers.js";
 import { BOUNDS_PARAMS, viewLimitsFor, startView } from "../lib/map-bounds.js";
 import { DRAWER_PANEL_QUERY, sheetRestHeight } from "./Drawer";
-import editions from "../../docs/data/zeitreise-editions.json";
+import editions from "../../docs/data/siegfried-editions.json";
 import layersData from "../../docs/data/swisstopo-layers.json";
 
 // Less free map than this, in px, counts as covered by the interface.

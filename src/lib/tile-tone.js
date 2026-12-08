@@ -108,6 +108,11 @@ async function bake(url) {
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
   const ctx = canvas.getContext("2d");
+  // A transparent area of a tile is a place with no map sheet (the Siegfried
+  // map around its sheets). It is empty paper: white under the tile, so the
+  // tone below gives it the ground tone, as the empty paper of a sheet.
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
