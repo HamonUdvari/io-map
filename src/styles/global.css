@@ -790,7 +790,7 @@
       @apply overflow-x-auto contain-inline-size;
 
       a {
-        @apply shrink-0 border-(length:--infobox-line-width) border-io-neutral-950 p-1 text-io-base font-bold whitespace-nowrap;
+        @apply shrink-0 border-(length:--infobox-line-width) border-io-neutral-950 p-1 text-io-base font-normal whitespace-nowrap;
         /* the states of the pointer, as a button, and no text to select */
         @apply select-none;
         @apply control-states;
