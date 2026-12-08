@@ -162,9 +162,15 @@ export default function InfoBox({
     };
     readSoon();
     scroller.addEventListener("scroll", readSoon, { passive: true });
+    // The sections also move with no scroll: the picture loads, or the box
+    // gets another width and the text wraps in another way.
+    const sizes = new ResizeObserver(readSoon);
+    sizes.observe(scroller);
+    if (root.current) sizes.observe(root.current);
     return () => {
       cancelAnimationFrame(frame);
       scroller.removeEventListener("scroll", readSoon);
+      sizes.disconnect();
     };
   }, [info.id ?? info.name, hasNearest, groups.length]);
   const inView = (href: string) => (chipInView === href ? "true" : undefined);
