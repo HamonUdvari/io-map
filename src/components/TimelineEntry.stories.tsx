@@ -45,6 +45,12 @@ export const Interactive: Story = {
   },
 };
 
+// The entry that is valid in the year that the map shows: the line under its
+// year is thicker. No text is bold, so the entry keeps its size.
+export const Current: Story = {
+  args: { ...Interactive.args, current: true },
+};
+
 // The first year of an entry in the sources: the line that the site makes
 // for a first year (or a last year) that has no event, so that no timeline
 // is empty.

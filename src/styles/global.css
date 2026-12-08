@@ -918,7 +918,10 @@
      and for each event its main point and its detail. The text is running
      text, not a title: the year and the main point have the normal size and
      no bold, and the detail (a note after a main point) has the small size.
-     The title of the section is thus the only bold text of the timeline. */
+
+     One entry is marked: the entry that is valid in the year that the map
+     shows (aria-current, set by the infobox). The reader sees where the map
+     is on the timeline. */
   .timeline-entry {
     @apply col-span-full grid grid-cols-subgrid items-baseline;
     /* a link to a year lands below the sticky chip bar, like the sections */
@@ -952,6 +955,20 @@
          detail: it has the small size. */
       p:not(:first-child) {
         @apply text-io-sm;
+      }
+    }
+
+    /* The entry of the year that the map shows: the line under its year is
+       thicker. A year is a link with a line under it; the thicker line is
+       the same sign, stronger. The thickness of a line is paint only: no
+       letter changes, and no size and no line break change (bold text is
+       wider, so the box would change with the year). A year that is not a
+       button has no line: it gets one. */
+    &[aria-current="true"] .timeline-entry-year {
+      @apply underline decoration-2 [text-underline-position:from-font];
+
+      button {
+        @apply decoration-2;
       }
     }
 

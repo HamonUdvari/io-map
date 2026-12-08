@@ -216,6 +216,11 @@ export default function InfoBox({
   // the chips always show
   const showAnchors = longBox || url != null;
 
+  // The entry of the timeline that is valid in the year that the map shows:
+  // the last one up to that year. It is the place of the map on the
+  // timeline, and it has a mark. Before the first entry there is none.
+  const currentEntry = groups.findLast((group) => group.year <= status.year);
+
   // a value from a row of an earlier year is the last known one, with the
   // year of that row
   const current = (year?: number | null) => year === status.year;
@@ -359,6 +364,7 @@ export default function InfoBox({
               id={timelineYearId(group.year)}
               year={group.year}
               events={group.events}
+              current={group === currentEntry}
               onSelect={yearAction?.(group.year)}
               onSelectOrg={onSelectOrg}
               onHoverOrg={onHoverOrg}

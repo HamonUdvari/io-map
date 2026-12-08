@@ -22,6 +22,7 @@ export default function TimelineEntry({
   year,
   events,
   id,
+  current = false,
   onSelect,
   onSelectOrg,
   orgHref = "#infobox-top",
@@ -32,6 +33,11 @@ export default function TimelineEntry({
   events: TimelineEvent[];
   /** the target of a link to this year (the status row of the infobox) */
   id?: string;
+  /** the entry that is valid in the year that the map shows: the last one
+      up to that year. It has a mark (a thicker line under its year), so the
+      reader sees where the map is on the timeline, and assistive technology
+      reads it as the current item */
+  current?: boolean;
   /** with it, the year is a button: a click shows the map in this year */
   onSelect?: () => void;
   /** with it, the name of another entry in a title is a link: a click
@@ -46,7 +52,11 @@ export default function TimelineEntry({
   class?: string;
 }) {
   return (
-    <li class={clsx("timeline-entry", className)} id={id}>
+    <li
+      class={clsx("timeline-entry", className)}
+      id={id}
+      aria-current={current ? "true" : undefined}
+    >
       <h4 class="timeline-entry-year">
         {/* an action, not a navigation: a button, with the look of a link */}
         {onSelect != null && (
