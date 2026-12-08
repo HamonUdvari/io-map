@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Builds the layer config for the historical-basemap demo: for each swisstopo WMTS
-// time-series layer of interest, takes the timestamps from the GetCapabilities and keeps
-// only the years that actually have content at Geneva (blank tiles are ~668 bytes).
+// Builds the layer config of the basemap rule (basemapForYear in docs/lib/geneva-map.js):
+// for each swisstopo WMTS time-series layer of interest, takes the timestamps from the
+// GetCapabilities and keeps only the years that actually have content at Geneva (blank
+// tiles are ~668 bytes).
 // Output: docs/data/swisstopo-layers.json. Usage: node scripts/swisstopo-layers.js
 import {writeFileSync} from "node:fs";
 
@@ -10,8 +11,7 @@ const CAPABILITIES = "https://wmts.geo.admin.ch/EPSG/3857/1.0.0/WMTSCapabilities
 const PROBE_TILE = [14, 8471, 5815]; // Geneva center, z14
 const BLANK_BYTES = 1000; // blank/no-coverage tiles are ~668 bytes
 const LAYERS = [
-  {id: "ch.swisstopo.pixelkarte-farbe-pk25.noscale", ext: "jpeg"},
-  {id: "ch.swisstopo.swissimage-product", ext: "jpeg"}
+  {id: "ch.swisstopo.pixelkarte-farbe-pk25.noscale", ext: "jpeg"}
 ];
 const CONCURRENCY = 8;
 

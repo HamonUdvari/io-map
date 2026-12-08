@@ -58,11 +58,7 @@ geocode-audit:
 siegfried-editions:
 	node scripts/siegfried-editions.js
 
-# The same for the swisstopo Zeitreise mosaic (only the notebook zoomable-geneva-zeitreise-tiles uses it)
-zeitreise-editions:
-	node scripts/zeitreise-editions.js
-
-# Refresh per-layer timestamps (with Geneva coverage) for the historical-basemap demo
+# Refresh the timestamps of the national map 1:25,000 that have Geneva coverage (the basemap from 1956)
 swisstopo-layers:
 	node scripts/swisstopo-layers.js
 
@@ -95,4 +91,4 @@ print-export:
 print-composite:
 	node scripts/export-print.js --composite-only --out "$(PRINT_OUT)"
 
-.PHONY: dl-maps data clean-data correct-data process-upload data-diff geocode geocode-retry geocode-audit siegfried-editions zeitreise-editions swisstopo-layers print-export print-composite
+.PHONY: dl-maps data clean-data correct-data process-upload data-diff geocode geocode-retry geocode-audit siegfried-editions swisstopo-layers print-export print-composite
