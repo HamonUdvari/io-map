@@ -251,6 +251,9 @@
     /* real <button>s default to cursor:default — links get pointer from the
        UA; make both variants signal clickability the same way */
     @apply cursor-pointer;
+    /* the label of a button is not text to select, as on the chips and the
+       tabs: a drag that starts on a button marks nothing */
+    @apply select-none;
     @apply control-states;
   }
 
@@ -781,7 +784,8 @@
 
       a {
         @apply shrink-0 border-(length:--infobox-line-width) border-io-neutral-950 p-1 text-io-base font-bold whitespace-nowrap;
-        /* the states of the pointer, as a button */
+        /* the states of the pointer, as a button, and no text to select */
+        @apply select-none;
         @apply control-states;
       }
     }
