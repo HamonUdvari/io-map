@@ -788,6 +788,14 @@
        height, the letters look higher than the circle. The letters thus
        start a little lower: 1/16 of the circle (2px for 32px). */
     @apply py-[calc(var(--drawer-control-height)/16)] [text-box:trim-both_cap_alphabetic];
+
+    /* On the desktop panel the title is text that the reader can select and
+       copy (the name of the organisation). On the sheet the header is the
+       handle of the sheet: a drag moves the sheet and a tap opens or closes
+       it, so the title is not selectable there (.drawer-header). */
+    @variant desktop {
+      @apply select-text;
+    }
   }
 
   /* Selected organisation detail (Figma component "InfoBox"): photo, meta, about, anchor
