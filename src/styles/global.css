@@ -1145,9 +1145,6 @@
     }
   }
 
-  .filter-panel {
-  }
-
   /* Marker hover tip (Figma Table-Popover as a floating card): d3 positions
      and toggles it (markers.js), Preact renders the Table content into it */
   .map-tip {
