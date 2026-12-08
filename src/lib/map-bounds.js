@@ -14,11 +14,29 @@
 //     of the year that have a place on the map are in view there (each one
 //     `seenMargin` inside the visible part). If they are not, the stop is the
 //     level at which they fit, with `fitMargin` around them. That level is
-//     between the limit level and the regular stop. It is not below the
-//     limit level: in a year that needs more, the view at the stop does not
-//     show all organisations.
+//     below the regular stop.
+//   - How far the stop of a year can go (issue #48). The limit level has
+//     three limits: the stop square, the width of the map, and the height of
+//     the scroll area. The stop of a year can go below the limit of the
+//     width. It does so when the organisations of the year are not all in
+//     view at the limit level. The visible part is then wider than the map:
+//     the map is in its middle, and a strip shows on each side. This occurs
+//     when the visible part is much wider than high (from about 2 to 1): an
+//     ultra-wide screen, or a wide window that is not high. The stop goes
+//     at most one level below the limit of the width, so the map fills at
+//     least one half of the width. The stop of a year does not go below the
+//     two other limits. In a year that needs more than all this, the view at
+//     the stop does not show all organisations.
+//   - The test and the result use two margins (`seenMargin`, `fitMargin`).
+//     A year that is just in view keeps the higher stop, and a year that is
+//     not gets the stop with the larger margin: the stop has a step there.
 // - Scroll area: the square with a margin of `scrollPad`. It stops at
-//   `mapEdge`. The visible part of the map cannot leave it.
+//   `mapEdge`. The visible part of the map cannot leave it. A visible part
+//   that is wider than the area keeps the area in its middle. The strips at
+//   its sides are outside the area: the base level (`baseZoom`) does not
+//   cover them. They show the tiles of the layer of the year. From 1956 on
+//   these tiles are empty there. Before 1956 the old map can have content
+//   there, which shows when its tiles arrive.
 // - Start view: `startZoom` levels above the stop, on the points that the map
 //   shows first.
 import { geoRows, pointsIn, YEAR_MIN, YEAR_MAX } from "./orgs.js";
@@ -148,31 +166,54 @@ function fitZoom(box, width, height, margin) {
  */
 export function viewLimitsFor(width, height, year = null, fit = null) {
   const [fitWidth, fitHeight] = fit ?? [width, height];
-  // px for each Mercator unit at the limit level: the largest of three scales
-  const scale = Math.max(
-    // the stop square fits the short side of the visible part
-    Math.min(width, height) / (SQUARE.side * (1 + 2 * BOUNDS_PARAMS.stopPad)),
-    // the visible part is not wider than the map
-    width / (EDGE.east - EDGE.west),
-    // the visible part is not higher than the scroll area
-    height / (SCROLL.y1 - SCROLL.y0),
+  // px for each Mercator unit at the three limits of the visible part:
+  // the stop square fits its short side,
+  const squareScale =
+    Math.min(width, height) / (SQUARE.side * (1 + 2 * BOUNDS_PARAMS.stopPad));
+  // it is not wider than the map,
+  const widthScale = width / (EDGE.east - EDGE.west);
+  // and it is not higher than the scroll area.
+  const heightScale = height / (SCROLL.y1 - SCROLL.y0);
+  // the limit level: the largest of the three scales
+  const limitZoom = Math.log2(
+    Math.max(squareScale, widthScale, heightScale) / TILE,
   );
-  const limitZoom = Math.log2(scale / TILE);
   const wholeZoom = Math.ceil(limitZoom);
+  // The limit level without the limit of the width (issue #48), and not more
+  // than one level below that limit: the map then fills at least one half of
+  // the width of the visible part.
+  const openZoom = Math.log2(
+    Math.max(squareScale, heightScale, widthScale / 2) / TILE,
+  );
   const { seenMargin, fitMargin } = BOUNDS_PARAMS;
-  const stopOf = (box) =>
-    fitZoom(box, fitWidth, fitHeight, seenMargin) >= wholeZoom
-      ? wholeZoom
-      : Math.max(limitZoom, fitZoom(box, fitWidth, fitHeight, fitMargin));
+  const stopOf = (box) => {
+    const seen = fitZoom(box, fitWidth, fitHeight, seenMargin);
+    if (seen >= wholeZoom) return wholeZoom;
+    // All organisations are in view at the limit level: the stop is not
+    // below it, and the visible part stays inside the map. If they are not,
+    // the stop can go below the limit of the width, as far as they need: the
+    // visible part is then wider than the map.
+    return Math.max(
+      seen >= limitZoom ? limitZoom : openZoom,
+      fitZoom(box, fitWidth, fitHeight, fitMargin),
+    );
+  };
   // A visible part can be wider than the scroll area at the stop (a very wide
   // window). The area then grows to that width around its centre, and moves
   // to stay on the map. The width is the one at the lowest stop of all years:
-  // the area thus does not change with the year, and a view at the stop of
-  // one year is inside the area in each other year.
+  // the area thus does not change with the year.
+  // The area does not grow past the width of the map. At a stop below the
+  // limit of the width, the visible part is wider than the area: the map
+  // then keeps the area in the middle of the visible part (the scroll limit
+  // of d3-zoom), with a strip on each side. A view that is not wider than
+  // the map cannot show these strips.
   let lowest = wholeZoom;
   for (let y = YEAR_MIN; y <= YEAR_MAX; y++)
     lowest = Math.min(lowest, stopOf(yearBox(y)));
-  const span = Math.max(SCROLL.x1 - SCROLL.x0, width / (TILE * 2 ** lowest));
+  const span = Math.min(
+    Math.max(SCROLL.x1 - SCROLL.x0, width / (TILE * 2 ** lowest)),
+    EDGE.east - EDGE.west,
+  );
   const x0 = Math.min(
     Math.max((SCROLL.x0 + SCROLL.x1 - span) / 2, EDGE.west),
     EDGE.east - span,

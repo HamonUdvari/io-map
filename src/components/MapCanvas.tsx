@@ -230,8 +230,9 @@ export default function MapCanvas({
       // largest visible part did not change (the sheet moved, or its half
       // detent has another height): the stop then does not push the view.
       if (sameStopPart && view == null) map.setMinZoom(minZoom);
-      // below the regular stop, the map takes the tiles of the regular stop
-      // and draws them smaller: the view at the stop of a year is sharp
+      // below the regular stop, the map takes the tiles of the level above
+      // the view and draws them smaller: the view at the stop of a year is
+      // sharp
       map.resize(width, height, {
         minZoom,
         extent,
