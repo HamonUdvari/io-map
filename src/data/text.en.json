@@ -54,6 +54,7 @@
     "factYear": "Year",
     "factStatus": "Status",
     "factCategory": "Category",
+    "factRegion": "Region",
     "factAddress": "Address",
     "factLastAddress": "Last known address ({year})",
     "factBuilding": "Building",

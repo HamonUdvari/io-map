@@ -54,6 +54,7 @@
     "factYear": "Année",
     "factStatus": "Statut",
     "factCategory": "Catégorie",
+    "factRegion": "Région",
     "factAddress": "Adresse",
     "factLastAddress": "Dernière adresse connue ({year})",
     "factBuilding": "Bâtiment",

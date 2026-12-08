@@ -29,6 +29,8 @@ import {
   RELATION_EVENTS,
 } from "../lib/orgs.js";
 import { CATEGORY_ORDER } from "../lib/categories.js";
+import { SETTINGS_SCHEMA } from "../lib/settings-schema.js";
+import { savedFor } from "../lib/settings-saved.js";
 import { groupByCoordinate } from "../../docs/lib/io-data.js";
 import { YEAR_FIRST, YEAR_LAST } from "./Timeline";
 
@@ -419,3 +421,29 @@ export const LONGEST_DESCRIPTION: Case = rowWithMost(lengthOf("description"));
 export const FOURTH_CATEGORY: Case = rowWithMost((row) =>
   categoryKey(row) === "special" ? row.year : -1,
 );
+
+// The region with the longest name (the column filterRegion; only the
+// permanent representations have a region, and the dataset has 24 regions).
+// The information box shows the name that the texts of the settings have
+// for the value of the cell: "Cross-Regional Organisation" in English (27
+// characters), "Australie et Nouvelle-Zélande" in French (29). The case is
+// the first row of an organisation of that region. Computed.
+const REGION_TEXT = new Map(
+  SETTINGS_SCHEMA.filter((field) => field.dataValue != null).map((field) => [
+    field.dataValue,
+    field.key,
+  ]),
+);
+// The names are the texts that the site shows in a language (savedFor: a
+// French text that is missing or empty has the English text).
+const regionLength =
+  (names: Record<string, string> = {}) =>
+  (row: Row) =>
+    filled(row.filterRegion)
+      ? (names[REGION_TEXT.get(row.filterRegion) ?? ""] ?? row.filterRegion)
+          .length
+      : -1;
+export const LONGEST_REGION: ByLanguage<Case> = {
+  en: rowWithMost(regionLength(savedFor("en").regions)),
+  fr: rowWithMost(regionLength(savedFor("fr").regions)),
+};

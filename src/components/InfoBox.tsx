@@ -12,6 +12,8 @@ export type OrgInfo = {
   category: string;
   key?: string | null;
   prefix?: string | null;
+  /** the region (the column filterRegion), in the language of the page; the
+      box shows it in the row "Region" */
   region?: string | null;
   address?: string | null;
   /** the year of the row that gives the address */
@@ -173,15 +175,16 @@ export default function InfoBox({
           })}
         </dd>
         <dt>{t("factCategory")}</dt>
-        <dd>
-          {info.category}
-          {info.region != null && (
-            <>
-              <br />
-              {info.region}
-            </>
-          )}
-        </dd>
+        <dd>{info.category}</dd>
+        {/* The region is a column of its own in the dataset (filterRegion):
+            it has a row of its own, with its name (issue #56). Only the
+            permanent representations have a region. */}
+        {info.region != null && (
+          <>
+            <dt>{t("factRegion")}</dt>
+            <dd>{info.region}</dd>
+          </>
+        )}
         {known && info.address != null && (
           <>
             <dt>

@@ -27,7 +27,11 @@ import {
 import { haversineMeters } from "../../docs/lib/io-data.js";
 
 // literal "no" is the sheet's explicit none placeholder
-const hasContent = (s) => Boolean(s) && String(s).trim().toLowerCase() !== "no";
+// a cell with only spaces has no content
+const hasContent = (s) => {
+  const text = String(s ?? "").trim();
+  return Boolean(s) && text !== "" && text.toLowerCase() !== "no";
+};
 
 // the sheet's placeholder for an unknown address — not an address to show
 const NO_ADDRESS = "informationunavailable";
@@ -119,6 +123,9 @@ export function orgInfo(id, year) {
     key: categoryKey(row),
     // the short name of the category, a setting; null: the category has none
     prefix: categoryShort(categoryKey(row)),
+    // The region is a column of its own (filterRegion). The box shows the
+    // cell as a whole, in the row "Region": the name that the settings have
+    // for this value in the language of the page, or the cell as it is.
     region: hasContent(row.filterRegion) ? regionLabel(row.filterRegion) : null,
     address,
     addressYear: addressRow ? addressRow.year : null,

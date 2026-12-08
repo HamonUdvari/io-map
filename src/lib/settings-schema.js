@@ -336,6 +336,7 @@ const UI_FIELDS = [
   ["infobox", "factYear", "Fact: year"],
   ["infobox", "factStatus", "Fact: status"],
   ["infobox", "factCategory", "Fact: category"],
+  ["infobox", "factRegion", "Fact: region"],
   ["infobox", "factAddress", "Fact: address"],
   [
     "infobox",

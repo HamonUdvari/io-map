@@ -15,6 +15,7 @@ import {
   LONGEST_DESCRIPTION,
   LONGEST_NAME,
   LONGEST_NOTE,
+  LONGEST_REGION,
   LONGEST_REPRESENTATIVE,
   LONGEST_UNBROKEN_NOTE,
   MOST_ENTRIES_AFTER,
@@ -299,10 +300,19 @@ export const ShortestName: Story = {
 };
 
 // The fourth category: its colour, no short name before the title, and no
-// region under the category.
+// row "Region".
 export const FourthCategory: Story = {
   ...Interactive,
   args: caseArgs(FOURTH_CATEGORY),
+};
+
+// The row "Region" (issue #56). The region is a column of its own in the
+// dataset, so it has a row of its own below "Category". Only the permanent
+// representations have a region. The case is the region with the longest
+// name in the language that the Storybook shows.
+export const LongestRegion: Story = {
+  argTypes: Interactive.argTypes,
+  render: box(LONGEST_REGION),
 };
 
 // The two optional parts, which the data does not have yet: a photo with its
