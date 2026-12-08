@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/preact-vite";
 import Button from "./Button";
+import ZoomIcon from "./ZoomIcon";
 
 const meta = {
   title: "UI/Button",
@@ -24,9 +25,14 @@ export const AsLink: Story = {
 };
 
 // the circle variant (Figma Round Button), as high as the controls on the
-// map — compose .button-round in
+// map — compose .button-round in. It holds an icon, not a letter, and the
+// icon has no name: the button gets its name from aria-label.
 export const Round: Story = {
-  args: { children: "+", class: "button-round" },
+  args: {
+    children: <ZoomIcon sign="plus" />,
+    class: "button-round",
+    "aria-label": "Zoom in",
+  },
 };
 
 // The variant with an outline (Figma Button, outline=true), for an action in

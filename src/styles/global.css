@@ -193,13 +193,10 @@
   }
 
   /* Figma "Round Button": a circle with the height of the controls on the
-     map — compose with .button. The glyph behaves like an icon: no leading,
-     and (Chrome-only progressive enhancement) text-box trims the half-leading
-     so the ink itself centers. */
+     map — compose with .button. It holds an icon (an SVG), and the centring
+     of .button puts the box of the icon in the centre of the circle. */
   .button-round {
     @apply size-(--control-height) p-0;
-    @apply leading-none;
-    @apply [text-box:trim-both_cap_alphabetic];
   }
 
   /* Figma "Button", outline=true: a pill with the line and the height of the

@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { zoomIn, zoomOut, zoomToFit } from "../lib/state.js";
 import Button from "./Button";
+import ZoomIcon from "./ZoomIcon";
 import { t } from "../lib/i18n.js";
 
 // "Zoom to results" (the text "zoomToResults") is the name of the action that
@@ -17,10 +18,10 @@ export default function ZoomButtons({ class: className }: { class?: string }) {
   return (
     <div class={clsx("zoom-buttons", className)}>
       <Button class="button-round" aria-label={t("zoomOut")} onClick={zoomOut}>
-        −
+        <ZoomIcon sign="minus" />
       </Button>
       <Button class="button-round" aria-label={t("zoomIn")} onClick={zoomIn}>
-        +
+        <ZoomIcon sign="plus" />
       </Button>
       <Button class="text-io-sm" onClick={zoomToFit}>
         {t("zoomToResults")}
