@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/preact-vite";
 import YearTimeline from "./YearTimeline";
 import { YEAR_FIRST, YEAR_LAST } from "./Timeline";
+import { YEAR_START } from "../lib/orgs.js";
 import { year } from "../lib/state.js";
 import { useSiteState } from "./stories-site";
 
@@ -36,7 +37,7 @@ const yearControl = {
 
 // the year in which the site starts
 export const Interactive: StoryObj<{ year: number }> = {
-  args: { year: 2025 },
+  args: { year: YEAR_START },
   argTypes: { year: yearControl },
   render: (args) => <Bound year={args.year} />,
 };

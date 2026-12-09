@@ -1,11 +1,13 @@
 import { useRef } from "preact/hooks";
 import clsx from "clsx";
 import { t } from "../lib/i18n.js";
+import { YEAR_FIRST, YEAR_LAST } from "../lib/orgs.js";
 
-// The years that the slider covers by default. Code that sets the year from
-// another place (a year of the infobox timeline) stays inside this range.
-export const YEAR_FIRST = 1920;
-export const YEAR_LAST = 2026;
+// The years that the slider covers by default: the first and the last year
+// of the dataset (orgs.js, issue #115). Code that sets the year from another
+// place (a year of the infobox timeline) stays inside this range. The two
+// names are also here for the files that take them from the slider.
+export { YEAR_FIRST, YEAR_LAST };
 
 // Year slider (Figma "year-range"), following the WAI-ARIA slider pattern that
 // shadcn/Base UI implement: the thumb is the focusable role=slider element;

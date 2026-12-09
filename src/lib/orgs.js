@@ -29,7 +29,6 @@ export const nameOf = (d) =>
 /** The note of a row in the language of the page. */
 export const noteOf = (d) =>
   locale.value === "fr" && filled(d.notesFR) ? d.notesFR : d.notesEN;
-import { pinnedOrgs } from "./state.js";
 
 // Presence rule knobs.
 export const PRESENCE = {
@@ -53,14 +52,91 @@ const overrides = Object.fromEntries(
 export const geoRows = joinGeocode(rows, { ...geocodeCache, ...overrides });
 
 // uniqueName -> year -> the organisation's state that year (last row of the year)
-const statesByOrg = new Map();
-for (const d of geoRows) {
-  if (!statesByOrg.has(d.uniqueName)) statesByOrg.set(d.uniqueName, new Map());
-  statesByOrg.get(d.uniqueName).set(d.year, d);
+function statesOf(rows) {
+  const states = new Map();
+  for (const d of rows) {
+    if (!states.has(d.uniqueName)) states.set(d.uniqueName, new Map());
+    states.get(d.uniqueName).set(d.year, d);
+  }
+  return states;
+}
+const statesByOrg = statesOf(geoRows);
+
+// The years of the site come from the data (issue #115). The partners can
+// give a new dataset with no change of the code: a year that the data has
+// must show, and a year that it does not have must not be in the year slider.
+// The two rules are functions of the rows, so that a test can give them
+// other rows.
+
+// A year of the data: a whole number from 1900 to the next calendar year.
+// These are the limits of the upload check (scripts/lib/dataset-table.js). A
+// row with another value does not move the slider: an empty cell reads as 0,
+// and a data round on a computer of the team does not stop on a wrong year.
+const isDataYear = (year) =>
+  Number.isInteger(year) &&
+  year >= 1900 &&
+  year <= new Date().getFullYear() + 1;
+
+/**
+ * The range of the year slider: the first and the last year that have a row.
+ * No row with a possible year is thus outside the slider, and the limits of
+ * the data show. The upload check refuses a file in which a year between
+ * these two has no row: one wrong row cannot make the slider long. With no
+ * row: the present year.
+ * @param {{year: number}[]} rows
+ * @returns {{first: number, last: number}}
+ */
+export function yearRange(rows) {
+  let first = Infinity;
+  let last = -Infinity;
+  for (const d of rows) {
+    if (!isDataYear(d.year)) continue;
+    if (d.year < first) first = d.year;
+    if (d.year > last) last = d.year;
+  }
+  const now = new Date().getFullYear();
+  return Number.isFinite(first) ? { first, last } : { first: now, last: now };
 }
 
-export const YEAR_MIN = Math.min(...rows.map((d) => d.year));
-export const YEAR_MAX = Math.max(...rows.map((d) => d.year));
+// A year is complete when it has this share of the present organisations of
+// the year before, or more.
+const COMPLETE_SHARE = 0.9;
+
+/**
+ * The year that the page shows at its load: the last year that is complete.
+ * A year is complete when it has at least 90 % of the present organisations
+ * of the year before. A new year can come in parts: 2026 came with no
+ * international organisation, so it has 324 organisations after 379. The
+ * page then still opens on a complete year. It goes to the new year by
+ * itself when the rows of that year come.
+ * The rule counts all organisations, not each category: one category has a
+ * single organisation, and one row that is not there must not hold the page
+ * on an old year. With no complete year: the last year.
+ * @param {{year: number, uniqueName: string, event?: string}[]} rows
+ * @returns {number}
+ */
+export function loadYear(rows) {
+  const { first, last } = yearRange(rows);
+  const states = statesOf(rows);
+  const presentCount = (year) => {
+    let count = 0;
+    for (const ofOrg of states.values())
+      if (stateIn(ofOrg, year) != null) count += 1;
+    return count;
+  };
+  let count = presentCount(last);
+  for (let year = last; year > first; year--) {
+    const before = presentCount(year - 1);
+    if (count >= COMPLETE_SHARE * before) return year;
+    count = before;
+  }
+  return last;
+}
+
+/** The first and the last year of the year slider, and the year at the load.
+ * They come from the rows that the site shows. */
+export const { first: YEAR_FIRST, last: YEAR_LAST } = yearRange(geoRows);
+export const YEAR_START = loadYear(geoRows);
 
 // The state of one organisation in `year`, or null when it is not present:
 // no row for the year (beyond the bridge), or the year's last row closes it.
@@ -225,10 +301,16 @@ export function nameMatches(d, query) {
 // The points the map shows: geocoded orgs of the year, narrowed by the
 // category chips and the name filter (shared by markers, zoom-to-fit and the
 // list). Pinned organisations show in addition: the filters do not hide them.
-// `pins` defaults to the global pin list — read here, inside the caller's
-// effect or render, so callers follow pin changes on their own; pass [] to
-// ignore the pins.
-export function filteredPoints(year, cats, query, pins = pinnedOrgs.value) {
+// `pins`: the pinned organisations (uniqueName); pass [] to ignore the pins.
+// The caller gives them: this module does not read the state of the page,
+// because the state takes its year at the load from this module (issue #115).
+/**
+ * @param {number} year
+ * @param {string[]} cats
+ * @param {string} query
+ * @param {string[]} pins
+ */
+export function filteredPoints(year, cats, query, pins) {
   return pointsIn(year).filter(
     (d) =>
       pins.includes(d.uniqueName) ||

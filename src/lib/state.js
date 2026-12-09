@@ -6,8 +6,15 @@
 // pins a single signals instance.
 export { signal, computed, effect } from "@preact/signals";
 import { signal } from "@preact/signals";
+import { YEAR_FIRST, YEAR_LAST, YEAR_START } from "./orgs.js";
 
-export const year = signal(2025);
+// The year that the map shows. It starts with the year at the load, which
+// comes from the data (orgs.js, issue #115).
+export const year = signal(YEAR_START);
+
+// a value is a year of the year slider: a whole number in its range
+const isYear = (value) =>
+  Number.isInteger(value) && value >= YEAR_FIRST && value <= YEAR_LAST;
 
 // Explicitly selected categories (filter chips). Empty = no filter = show
 // everything — there is deliberately no hide-all state. Consumers apply:
@@ -84,8 +91,13 @@ if (typeof sessionStorage !== "undefined") {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEPT) ?? "null");
     sessionStorage.removeItem(KEPT);
-    for (const [name, value] of Object.entries(saved ?? {}))
-      if (name in kept) kept[name].value = value;
+    for (const [name, value] of Object.entries(saved ?? {})) {
+      if (!(name in kept)) continue;
+      // The saved year can be out of the range of this dataset, or not a
+      // year: the page then keeps its year at the load.
+      if (name === "year" && !isYear(value)) continue;
+      kept[name].value = value;
+    }
   } catch {
     // no storage, or a value that is not JSON: the page starts as usual
   }

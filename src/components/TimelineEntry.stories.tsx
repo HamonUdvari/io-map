@@ -3,7 +3,6 @@ import TimelineEntry, { type TimelineEvent } from "./TimelineEntry";
 import { orgInfo, eventGroups } from "../lib/org-info.js";
 import {
   inLanguage,
-  BEFORE_THE_SLIDER,
   FIRST_AND_LAST_YEAR_ONLY,
   LONGEST_NOTE,
   LONGEST_UNBROKEN_NOTE,
@@ -191,16 +190,15 @@ export const UnbrokenText: Story = {
   ),
 };
 
-// A year outside the range of the year slider has no action: plain text. The
-// dataset has one row before 1920, and this is its entry.
+// A year with no action: plain text, not a button. The information box
+// gives the action only to a year of the year slider. The slider has all
+// the years of the dataset (issue #115), so no real entry is in this state:
+// the story is a fixed example, an entry with no `onSelect`.
 export const PlainYear: Story = {
-  args: fromData,
-  parameters: noControls,
-  render: () => (
-    <TimelineEntry
-      {...entryOf(BEFORE_THE_SLIDER, "first")}
-      onSelectOrg={actions.onSelectOrg}
-      onHoverOrg={actions.onHoverOrg}
-    />
-  ),
+  args: {
+    year: 1899,
+    events: [
+      { title: null, note: "A note of a year that the map cannot show." },
+    ],
+  },
 };

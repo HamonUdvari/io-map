@@ -206,14 +206,6 @@ export const LONGEST_UNBROKEN_NOTE: ByLanguage<Case> = {
   ),
 };
 
-// An entry of the timeline before the first year of the year slider: its
-// year is plain text, not a button. The dataset has one row of 1919. The
-// case is that organisation in the first year of the slider. Computed.
-export const BEFORE_THE_SLIDER: Case = {
-  name: (data.find((row) => row.year < YEAR_FIRST) ?? data[0]).uniqueName,
-  year: YEAR_FIRST,
-};
-
 // ---------------------------------------------------------------------------
 // Links between entries (mergers, splits, successions)
 // ---------------------------------------------------------------------------
@@ -255,7 +247,8 @@ export const LINK_CASES: Record<string, Case> = Object.fromEntries(
 // ---------------------------------------------------------------------------
 
 // The year with the most organisations (2005: 434 present, 415 on the map)
-// and the year with the fewest (1920: 20). Computed.
+// and the year with the fewest (1919: 1, the first year of the data).
+// Computed.
 export const YEAR_MOST = yearWithMost((year) => presentIn(year).length);
 export const YEAR_FEWEST = yearWithMost((year) => -presentIn(year).length);
 

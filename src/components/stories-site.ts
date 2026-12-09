@@ -26,6 +26,7 @@ import {
   highlights,
   zoomCommand,
 } from "../lib/state.js";
+import { YEAR_START } from "../lib/orgs.js";
 
 /** The state that a story can give. A key that is not there has its start value. */
 export type SiteState = {
@@ -48,7 +49,7 @@ export type SiteState = {
 
 // the values that the site starts with (src/lib/state.js)
 const START: Required<SiteState> = {
-  year: 2025,
+  year: YEAR_START,
   categories: [],
   query: "",
   selected: null,

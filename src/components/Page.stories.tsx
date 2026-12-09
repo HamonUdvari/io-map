@@ -14,7 +14,7 @@ import {
   type Highlight,
 } from "../lib/highlight.js";
 import { centerOn, year as siteYear } from "../lib/state.js";
-import { pointsIn, nameOf } from "../lib/orgs.js";
+import { pointsIn, nameOf, YEAR_START } from "../lib/orgs.js";
 import { t, compareNames, locale } from "../lib/i18n.js";
 import { LOCALES, LOCALE_NAMES } from "../lib/locale.js";
 import { CATEGORY_ORDER } from "../lib/categories.js";
@@ -158,7 +158,7 @@ export default meta;
 type Story = StoryObj<Args>;
 
 const start: Args = {
-  year: 2025,
+  year: YEAR_START,
   categories: [],
   query: "",
   selected: null,

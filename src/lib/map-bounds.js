@@ -39,7 +39,7 @@
 //   there, which shows when its tiles arrive.
 // - Start view: `startZoom` levels above the stop, on the points that the map
 //   shows first.
-import { geoRows, pointsIn, YEAR_MIN, YEAR_MAX } from "./orgs.js";
+import { geoRows, pointsIn, YEAR_FIRST, YEAR_LAST } from "./orgs.js";
 
 // The tuning knobs.
 export const BOUNDS_PARAMS = {
@@ -208,7 +208,7 @@ export function viewLimitsFor(width, height, year = null, fit = null) {
   // of d3-zoom), with a strip on each side. A view that is not wider than
   // the map cannot show these strips.
   let lowest = wholeZoom;
-  for (let y = YEAR_MIN; y <= YEAR_MAX; y++)
+  for (let y = YEAR_FIRST; y <= YEAR_LAST; y++)
     lowest = Math.min(lowest, stopOf(yearBox(y)));
   const span = Math.min(
     Math.max(SCROLL.x1 - SCROLL.x0, width / (TILE * 2 ** lowest)),

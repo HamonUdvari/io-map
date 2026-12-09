@@ -12,6 +12,7 @@ The website is an [Astro](https://astro.build) site at the repo root (Tailwind v
 UI conventions:
 
 * `src/lib/state.js` – shared state as [@preact/signals-core](https://github.com/preactjs/signals) signals; the d3 map subscribes with `effect()`, Preact components re-render automatically
+* `src/lib/orgs.js` – the dataset, and the years of the site. The year slider goes from the first to the last year that has a row (`YEAR_FIRST`, `YEAR_LAST`). The page opens in the last complete year (`YEAR_START`): a year with at least 90 % of the organisations of the year before. A new dataset moves these three values, with no change of the code. The print years (1927, 1975, 2025) and the limits of the upload check (1900, the next calendar year) stay numbers.
 * `src/components/*.tsx` – presentational Preact components: plain props + callbacks, no signal imports (state binds in islands/stories)
 * `src/components/MapCanvas.tsx` – the single d3 seam: mounts `createGenevaMap` in a ref effect; Preact never touches the map's DOM
 * `npm run storybook` – component workbench (`@storybook/preact-vite`); `Page/Site` composes the live map + UI with story-local signals (the year Control scrubs the basemap)
@@ -111,6 +112,7 @@ The field refuses a file before the save for these defects:
 * A value of `event` or `filterCategory` is not in the list of the site.
 * A row has no year or no `uniqueName`.
 * A year is not possible.
+* A year between the first and the last year of the sheet has no row. The year slider of the site goes from the first to the last year of the data. One row with a wrong year (1902 for 1920) gives this defect too.
 * The sheet has less than 90 % of the rows or of the organisations of the data of the site.
 
 The workflow makes the same checks again. It also refuses a file for these defects:

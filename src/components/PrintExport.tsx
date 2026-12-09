@@ -1,6 +1,11 @@
 import { useEffect } from "preact/hooks";
 import { useSignal } from "@preact/signals";
 import { buildPrint, PRINT_PARAMS } from "../lib/print-map.js";
+import { YEAR_FIRST, YEAR_LAST } from "../lib/orgs.js";
+
+// The year of the page with no year in its address: the first of the three
+// print years of the partners. It stays inside the years of the dataset.
+const DEFAULT_YEAR = Math.min(Math.max(1927, YEAR_FIRST), YEAR_LAST);
 
 type Result = Awaited<ReturnType<typeof buildPrint>>;
 
@@ -12,7 +17,12 @@ type Download = { id: string; label: string; name: string; url: string };
 // TODO(design): interim markup — this page is a tool, it has no design.
 export default function PrintExport() {
   const params = new URLSearchParams(location.search);
-  const year = Number(params.get("year") ?? 1927);
+  // a year that the dataset does not have (or a text) gives the default year
+  const asked = Number(params.get("year") ?? DEFAULT_YEAR);
+  const year =
+    Number.isInteger(asked) && asked >= YEAR_FIRST && asked <= YEAR_LAST
+      ? asked
+      : DEFAULT_YEAR;
   const frame = params.get("frame") ?? "wide";
   const size = Number(params.get("size") ?? PRINT_PARAMS.size);
   // &level=17: the image at exactly that tile level of the basemap, with no
@@ -106,7 +116,13 @@ export default function PrintExport() {
       <form method="get" class="print-export-controls">
         <label>
           Year{" "}
-          <input type="number" name="year" min="1920" max="2026" value={year} />
+          <input
+            type="number"
+            name="year"
+            min={YEAR_FIRST}
+            max={YEAR_LAST}
+            value={year}
+          />
         </label>
         <label>
           Frame{" "}
@@ -124,6 +140,13 @@ export default function PrintExport() {
         <button type="submit">Render</button>
       </form>
 
+      {/* the address asked for a year that the dataset does not have */}
+      {asked !== year && (
+        <p role="status">
+          The dataset has no year "{params.get("year")}". This page shows {year}
+          .
+        </p>
+      )}
       {failed.value != null && <p role="alert">{failed.value}</p>}
       {failed.value == null && r == null && <p>{progress.value}</p>}
 

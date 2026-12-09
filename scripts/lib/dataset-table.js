@@ -111,6 +111,25 @@ const andMore = (count, what) => (count > MOST_LISTED ? ` and ${number(count - M
 const rowList = (rows) =>
   rows.length === 1 ? `row ${rows[0]}` : `rows ${rows.slice(0, MOST_LISTED).join(", ")}${andMore(rows.length, "")}`;
 
+/**
+ * The years between the first and the last year of `years` that are not in
+ * `years`. The list also has the two ends, as `first` and `last`.
+ * @param {number[]} years
+ * @returns {number[] & {first: number, last: number}}
+ */
+export function yearsWithNoRow(years) {
+  const present = new Set(years);
+  let first = Infinity;
+  let last = -Infinity;
+  for (const year of present) {
+    if (year < first) first = year;
+    if (year > last) last = year;
+  }
+  const empty = [];
+  for (let year = first; year <= last; year++) if (!present.has(year)) empty.push(year);
+  return Object.assign(empty, {first, last});
+}
+
 // The columns with a fixed list of values: a value out of the list refuses
 // the file. An empty value in a list is "no value": the sheet writes it as
 // noChange.
@@ -265,6 +284,15 @@ export function cleanTable(raw, {thisYear}) {
   if (noName.length > 0) problems.push(`Each row needs a uniqueName. It is not there in ${rowList(noName)}.`);
   if (wrongYear.length > 0)
     problems.push(`The year is not possible in ${wrongYear.slice(0, MOST_LISTED).map(({row, text}) => `row ${row} (${quoted(text)})`).join(", ")}${andMore(wrongYear.length, " rows")}. A year is a number from 1900 to ${thisYear + 1}.`);
+  // The year slider of the site goes from the first to the last year of the
+  // data (src/lib/orgs.js, yearRange). A year between them with no row is a
+  // year with nothing in it. One row with a wrong year (1902 for 1920) makes
+  // the slider long, and gives such years too: the file is refused in the
+  // two cases. The test counts rows: a year that has only `closed` rows
+  // passes, and shows an empty map.
+  const emptyYears = yearsWithNoRow(years.filter((year) => year >= 1900 && year <= thisYear + 1));
+  if (emptyYears.length > 0)
+    problems.push(`The sheet has no row for the ${emptyYears.length === 1 ? "year" : "years"} ${emptyYears.slice(0, MOST_LISTED).join(", ")}${andMore(emptyYears.length, " years")}. The year slider of the site goes from the first year of the sheet (${emptyYears.first}) to its last year (${emptyYears.last}), and each year between them needs a row. If ${emptyYears.first} or ${emptyYears.last} is not correct, correct the year of that row.`);
   return {stop: null, rows, summary, report, problems};
 }
 

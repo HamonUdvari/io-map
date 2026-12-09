@@ -119,6 +119,10 @@ for (const year of years) {
     // a large image has some thousand tiles
     await page.waitForSelector("[data-print-ready]", {timeout: 1200000});
     const stats = JSON.parse(await page.locator("#print-stats").getAttribute("data-stats"));
+    // The page shows its default year for a year that the dataset does not
+    // have. A file with the name of the year that was asked would then hold
+    // another year.
+    if (stats.year !== year) throw new Error(`The print page shows ${stats.year}, not ${year}: the dataset has no such year.`);
     const saved = [];
     for (const [id, folder] of downloads) {
       const [download] = await Promise.all([page.waitForEvent("download"), page.click(`#${id}`)]);

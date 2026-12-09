@@ -6,7 +6,6 @@ import { YEAR_FIRST, YEAR_LAST } from "./Timeline";
 import { orgInfo, orgStatus, eventGroups, nearestTo } from "../lib/org-info.js";
 import {
   inLanguage,
-  BEFORE_THE_SLIDER,
   FIRST_AND_LAST_YEAR_ONLY,
   FOURTH_CATEGORY,
   LINK_CASES,
@@ -379,13 +378,6 @@ export const LongestNote: Story = {
 export const UnbrokenTextInANote: Story = {
   argTypes: Interactive.argTypes,
   render: box(LONGEST_UNBROKEN_NOTE),
-};
-
-// The first entry of the timeline is of 1919, before the first year of the
-// year slider: its year is plain text, not a button.
-export const YearBeforeTheSlider: Story = {
-  ...Interactive,
-  args: caseArgs(BEFORE_THE_SLIDER),
 };
 
 // ---------------------------------------------------------------------------

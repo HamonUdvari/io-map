@@ -5,7 +5,7 @@ import MapCanvas from "./MapCanvas";
 import { YEAR_FIRST, YEAR_LAST } from "./Timeline";
 import type { Highlight } from "../lib/highlight.js";
 import { centerOn } from "../lib/state.js";
-import { pointsIn, nameOf } from "../lib/orgs.js";
+import { pointsIn, nameOf, YEAR_START } from "../lib/orgs.js";
 import { compareNames } from "../lib/i18n.js";
 import { CATEGORY_ORDER } from "../lib/categories.js";
 import { useSiteState, type SiteState } from "./stories-site";
@@ -34,7 +34,7 @@ type Args = SiteState & {
 // `selected` does not follow.
 function Bound({ highlighted = 0, ...state }: Args) {
   useSiteState(state);
-  const year = state.year ?? 2025;
+  const year = state.year ?? YEAR_START;
 
   // the story gives the highlight to the map directly (on the site: the row
   // of a list under the pointer, and the pins while the tab "Pinned" shows)
@@ -85,7 +85,7 @@ export default meta;
 type Story = StoryObj<Args>;
 
 const start: Args = {
-  year: 2025,
+  year: YEAR_START,
   categories: [],
   query: "",
   selected: null,

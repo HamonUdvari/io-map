@@ -1,7 +1,14 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/preact-vite";
 import { useSignal } from "@preact/signals";
 import Table from "./Table";
-import { pointsIn, categoryKey, nameOf } from "../lib/orgs.js";
+import {
+  pointsIn,
+  categoryKey,
+  nameOf,
+  YEAR_FIRST,
+  YEAR_LAST,
+  YEAR_START,
+} from "../lib/orgs.js";
 import { nearestTo } from "../lib/org-info.js";
 import { compareNames, t } from "../lib/i18n.js";
 import {
@@ -40,9 +47,11 @@ const rowsIn = (year: number): Row[] =>
 // Real dataset rows: the geocoded organisations active in `year`, like the
 // site's drawer. `distances` demoes the optional right-side info column.
 export const Interactive: StoryObj<{ year: number; distances: boolean }> = {
-  args: { year: 2025, distances: false },
+  args: { year: YEAR_START, distances: false },
   argTypes: {
-    year: { control: { type: "range", min: 1920, max: 2026, step: 1 } },
+    year: {
+      control: { type: "range", min: YEAR_FIRST, max: YEAR_LAST, step: 1 },
+    },
     distances: { name: "right-side info (demo)" },
   },
   render: (args) => (
