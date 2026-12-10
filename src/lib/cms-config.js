@@ -68,7 +68,8 @@ function cmsField(field, translated) {
   const base = {
     name: field.key,
     label: field.label,
-    ...(field.hint && { hint: field.hint }),
+    // the CMS shows Markdown in a hint: a field can have a hint with it
+    ...(field.hint && { hint: field.cmsHint ?? field.hint }),
     ...(translated && { i18n: true }),
   };
   if (field.type === "number")
@@ -225,9 +226,10 @@ function settingsEntries() {
     // a list of values has no preview
     editor: { preview: false },
     fields: SETTINGS_GROUPS.filter((g) => g.file === file).map(
-      ({ group, label }) => ({
+      ({ group, label, hint }) => ({
         name: group,
         label,
+        ...(hint && { hint }),
         widget: "object",
         collapsed: true,
         ...(file === "text" && { i18n: true }),

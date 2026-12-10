@@ -23,6 +23,8 @@ import { SENTENCES } from "./sentences.js";
  * @property {string} key
  * @property {string} label the name in the CMS and in the panel
  * @property {string} hint one sentence that says what the value does
+ * @property {string} [cmsHint] the hint with Markdown, for the CMS. The panel
+ *   shows `hint` as a plain tooltip.
  * @property {"number" | "boolean" | "color" | "text"} type
  * @property {"int" | "float"} [valueType] for a number
  * @property {number} [min]
@@ -45,7 +47,8 @@ import { SENTENCES } from "./sentences.js";
 // at the start. `panel: false`: the group is not in the panel, and the address of the
 // page cannot change its values (the many interface texts would make the panel
 // too long, and their short keys are words that a page can use for its own
-// parameters). The CMS changes them.
+// parameters). The CMS changes them. `hint`: a text that the CMS shows at the
+// top of the group, with Markdown.
 export const SETTINGS_GROUPS = [
   {
     group: "markers",
@@ -115,6 +118,7 @@ export const SETTINGS_GROUPS = [
     label: "Sentences of the infobox",
     file: "text",
     open: false,
+    hint: 'Each field is one sentence of the information box. A label that starts with a value of the column `event` of the dataset (`addressChange`, `closed`): this value gives the sentence. A label that starts with "Site": the site makes the sentence from the rows, with no event value. A word in braces is a placeholder: keep it as it is.',
   },
   {
     group: "regions",
@@ -162,52 +166,174 @@ const CATEGORY_FIELDS = [
 
 // The sentences of the information box (src/lib/sentences.js): one text for
 // each event of the timeline, for each status, and for the empty seat of a
-// representation. A sentence can have placeholders in braces; the hint of the
-// field lists them.
+// representation.
+//
+// The team must see which value of the dataset gives which sentence. So each
+// sentence has a label and a source:
+// - the label starts with the value of the column `event`, letter for letter
+//   ("addressChange: with an address"), or with "Site" for a sentence that
+//   the site makes from the rows, with no event value;
+// - the source says the condition in terms of the data, in Markdown: a column
+//   or a value of the sheet is inline code. It is the first part of the hint.
+// A sentence can have placeholders in braces; the hint of the field lists
+// them after the source.
+//
+// A link between two entries is one row of the sheet, and it gives two
+// sentences: one in the box of the entry that has the row, and one in the
+// box of the entry that `eventDetail` names.
+const LINK_SENTENCES = [
+  ["succeeds", "eventSucceeds", "eventSucceededBy"],
+  ["splitFrom", "eventSplitFrom", "eventSplitInto"],
+  ["mergedFrom", "eventMergedFrom", "eventMergedInto"],
+  ["absorbed", "eventAbsorbed", "eventAbsorbedBy"],
+].flatMap(([value, onThisEntry, onTheEntryBefore]) => [
+  [
+    onThisEntry,
+    `${value}: on this entry`,
+    `Data: \`event\` = \`${value}\` on a row of this entry. \`eventDetail\` names the entry before.`,
+  ],
+  [
+    onTheEntryBefore,
+    `${value}: on the entry before`,
+    `Data: the same row, with \`event\` = \`${value}\`. The box of the entry that \`eventDetail\` names shows this sentence.`,
+  ],
+]);
+
+// the row "Status" of the box: the site makes its text from the rows
+const status = (condition) => `Row "Status" of the box. ${condition}`;
+
 /** @type {SettingField[]} */
 const SENTENCE_FIELDS = [
-  ["eventAddressChange", "Event: new address"],
-  ["eventAddressChangePlain", "Event: new address, not known"],
-  ["eventRepresentativeChange", "Event: new representative"],
-  ["eventRepresentativeChangePlain", "Event: new representative, no name"],
-  ["eventRepresentativeVacant", "Event: seat vacant"],
-  ["eventNameChange", "Event: new name"],
-  ["eventNameChangePlain", "Event: new name, the same as before"],
-  ["eventEstablished", "Event: established"],
-  ["eventReopened", "Event: reopened"],
-  ["eventClosed", "Event: closed"],
-  ["eventInformationUnavailable", "Event: no address in the sources"],
-  ["eventFirstYear", "Timeline: first year in the sources"],
-  ["eventLastYear", "Timeline: last year in the sources"],
-  ["eventOnlyYear", "Timeline: the only year in the sources"],
-  ["eventSucceeds", "Link: follows one entry"],
-  ["eventSplitFrom", "Link: a part of an entry that split"],
-  ["eventMergedFrom", "Link: a merger of entries"],
-  ["eventAbsorbed", "Link: the entry takes in an entry"],
-  ["eventSucceededBy", "Link: another entry follows"],
-  ["eventSplitInto", "Link: the entry splits"],
-  ["eventMergedInto", "Link: the entry goes into a merger"],
-  ["eventAbsorbedBy", "Link: the entry goes into an entry that exists"],
-  ["statusPresent", "Status: present"],
-  ["statusPresentNoAddress", "Status: present, no address"],
-  ["statusPresentNotOnMap", "Status: present, not on the map"],
-  ["statusNotYet", "Status: not yet"],
-  ["statusClosed", "Status: closed"],
-  ["statusClosedBack", "Status: closed, back later"],
-  ["statusEnded", "Status: ended in other entries"],
-  ["statusNoInformation", "Status: no information"],
-  ["statusGap", "Status: gap in the sources"],
-  ["factRepresentativeVacant", "Fact: representative, seat vacant"],
-].map(([key, label]) => {
+  [
+    "eventAddressChange",
+    "addressChange: with an address",
+    "Data: `event` = `addressChange`, and the row has an address.",
+  ],
+  [
+    "eventAddressChangePlain",
+    "addressChange: no address",
+    "Data: `event` = `addressChange`, and the row has no address.",
+  ],
+  [
+    "eventRepresentativeChange",
+    "representativeChange: with a name",
+    "Data: `event` = `representativeChange`, and `representativeName` has a name.",
+  ],
+  [
+    "eventRepresentativeChangePlain",
+    "representativeChange: no name",
+    "Data: `event` = `representativeChange`, and `representativeName` is empty.",
+  ],
+  [
+    "eventRepresentativeVacant",
+    "representativeChange: vacant",
+    "Data: `event` = `representativeChange`, and `representativeName` is `Vacant`.",
+  ],
+  [
+    "eventNameChange",
+    "nameChange: new name",
+    "Data: `event` = `nameChange`, and the name differs from the name before.",
+  ],
+  [
+    "eventNameChangePlain",
+    "nameChange: same name",
+    "Data: `event` = `nameChange`, and the name is the same as before.",
+  ],
+  ["eventEstablished", "established", "Data: `event` = `established`."],
+  ["eventReopened", "reopened", "Data: `event` = `reopened`."],
+  ["eventClosed", "closed", "Data: `event` = `closed`."],
+  [
+    "eventInformationUnavailable",
+    "informationUnavailable",
+    "Data: `event` = `informationUnavailable`.",
+  ],
+  ...LINK_SENTENCES,
+  [
+    "eventFirstYear",
+    "Site: first year",
+    "No event in the data. The site adds this line in the first year of an entry, when that year has no event and no note.",
+  ],
+  [
+    "eventLastYear",
+    "Site: last year",
+    "No event in the data. The site adds this line in the last year of an entry, when that year has no event and no note.",
+  ],
+  [
+    "eventOnlyYear",
+    "Site: only year",
+    "No event in the data. The site adds this line when an entry has rows for one year only, and that year has no event and no note.",
+  ],
+  [
+    "statusPresent",
+    "Site, status: present",
+    status("The year has a row, and the organisation is on the map."),
+  ],
+  [
+    "statusPresentNoAddress",
+    "Site, status: present, no address",
+    status("The year has a row, and the row has no address."),
+  ],
+  [
+    "statusPresentNotOnMap",
+    "Site, status: present, not on the map",
+    status("The year has a row, and its address has no place on the map."),
+  ],
+  [
+    "statusNotYet",
+    "Site, status: not yet",
+    status("The year is before the first row of the entry."),
+  ],
+  [
+    "statusClosed",
+    "Site, status: closed",
+    status(
+      "The last row before the year has `event` = `closed`, and no row follows.",
+    ),
+  ],
+  [
+    "statusClosedBack",
+    "Site, status: closed, back later",
+    status(
+      "The last row before the year has `event` = `closed`, and a later year has a row.",
+    ),
+  ],
+  [
+    "statusEnded",
+    "Site, status: ended in other entries",
+    status(
+      "The year is after the last row, and a link says that other entries follow this entry.",
+    ),
+  ],
+  [
+    "statusNoInformation",
+    "Site, status: no information",
+    status(
+      "The year is after the last row, and that row does not have `event` = `closed`.",
+    ),
+  ],
+  [
+    "statusGap",
+    "Site, status: gap in the sources",
+    status("The year has no row, and it is between two years that have a row."),
+  ],
+  [
+    "factRepresentativeVacant",
+    "Site, fact: representative vacant",
+    'Row "Representative" of the box. Data: `representativeName` is `Vacant`.',
+  ],
+].map(([key, label, source]) => {
   const placeholders = SENTENCES[key].map((name) => `{${name}}`);
+  const can =
+    placeholders.length > 0
+      ? `The sentence can have: ${placeholders.join(", ")}.`
+      : "The sentence has no placeholder.";
   return {
     group: "sentences",
     key,
     label,
-    hint:
-      placeholders.length > 0
-        ? `The sentence can have: ${placeholders.join(", ")}.`
-        : "The sentence has no placeholder.",
+    // the panel shows the hint as a plain tooltip: no marks of Markdown there
+    hint: `${source.replaceAll("`", "")} ${can}`,
+    cmsHint: `${source} ${can}`,
     type: "text",
     placeholders: SENTENCES[key],
   };
