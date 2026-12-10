@@ -108,14 +108,14 @@ export default function MapCanvas({
       const nav = document.querySelector(".nav");
       if (nav) {
         top = Math.max(top, nav.getBoundingClientRect().bottom);
-        // desktop: the filter chips can hang below the navigation box, when
-        // they are under the timeline. The free area then starts below them
-        // (with the bottom padding of the navigation, as below the box)
-        const chips = nav.querySelector(".nav-filters");
-        if (chips) {
-          const pad = parseFloat(getComputedStyle(nav).paddingBottom) || 0;
+        // desktop: the chips can hang below the navigation box, when they
+        // are under the timeline: the category chips, and under them the
+        // chips that remove the name filter and the pins. The free area then
+        // starts below the lowest of them (with the bottom padding of the
+        // navigation, as below the box)
+        const pad = parseFloat(getComputedStyle(nav).paddingBottom) || 0;
+        for (const chips of nav.querySelectorAll(".nav-filters, .nav-dismiss"))
           top = Math.max(top, chips.getBoundingClientRect().bottom + pad);
-        }
       }
       const drawerEl = document.querySelector<HTMLElement>(".drawer");
       if (drawerEl) {

@@ -6,6 +6,7 @@ import "../../styles/global.css";
 import MapCanvas from "../../components/MapCanvas";
 import YearTimeline from "../../components/YearTimeline";
 import CategoryFilters from "../../components/CategoryFilters";
+import DismissChips from "../../components/DismissChips";
 import Organisations from "../../components/Organisations";
 import ZoomButtons from "../../components/ZoomButtons";
 import Button from "../../components/Button";
@@ -83,12 +84,15 @@ const title = savedText(lang, "siteTitle");
           {other.toUpperCase()}
         </Button>
 
-        {/* the timeline and the chips. Phone and tablet: two rows of the
-            grid (the group has no box). Desktop: one group, where the chips
-            go under the timeline when the two do not fit on one line */}
+        {/* the timeline and the chips. Phone and tablet: rows of the grid
+            (the group has no box). Desktop: one group, where the chips go
+            under the timeline when they do not fit on one line */}
         <div class="nav-controls">
           <YearTimeline client:only="preact" class="nav-timeline" />
           <CategoryFilters client:only="preact" class="nav-filters" />
+          {/* on a row of its own: the chips that remove the name filter and
+              the pins (only when one of them is on) */}
+          <DismissChips client:only="preact" class="nav-dismiss" />
         </div>
       </nav>
 

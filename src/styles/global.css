@@ -329,6 +329,70 @@
     @apply border-(length:--infobox-line-width) border-io-neutral-950 bg-io-neutral-50 text-io-neutral-950;
   }
 
+  /* Figma "DismissChip": a chip for a thing that is on, with an X at its
+     end. It has the size, the ground and the text of a category chip
+     (.category-filter-item), in mirror: a category chip is "dot, gap, text",
+     this chip is "text, gap, X". The gap before the X is the gap after a dot
+     (8px), and the X is as far from the edge as a dot is (12px).
+     Only the X removes the thing: it is a round button. The rest of the
+     chip is text, so it has no state of the pointer: only the X has the
+     tint under the pointer, and a dark circle while it is pressed.
+     The text is on one line. The chip is not longer than the group allows
+     (--chip-chars, from .dismiss-chips: the number of characters of the
+     longest category label): the rest of the text is an ellipsis. The text
+     is in the page in full, so a screen reader and a search in the page get
+     all of it.
+     One character is 0.55em wide here: the mean width of a letter of the
+     bold font in a label (the unit ch is the width of "0", which is wider).
+     --chip-rest is all of the chip that is not text: the two insets, the
+     gap and the X (12 + 4 + 24 + 8 = 48px). The chip is then as long as the
+     longest category chip, at most. */
+  .dismiss-chip {
+    --chip-rest: calc(var(--spacing) * 12); /* 48px */
+    --chip-max: calc(var(--chip-chars, 29) * 0.55em + var(--chip-rest));
+    @apply inline-flex min-h-(--control-height) max-w-(--chip-max) min-w-0 items-center gap-1 rounded-io-pill;
+    @apply bg-io-neutral-50 text-io-neutral-950;
+    @apply py-1 pr-2 pl-(--control-inset);
+    @apply text-io-sm font-bold select-none;
+
+    /* The chip starts at half of its longest length, and grows with its
+       text (the name filter). So a text of some letters does not change the
+       length of the chip, and the row moves less while the reader types. */
+    &.dismiss-chip-grows {
+      @apply min-w-[calc(var(--chip-max)/2)];
+    }
+
+    /* grow: with a short text, the X stays at the end of the chip */
+    .dismiss-chip-text {
+      @apply min-w-0 grow truncate;
+    }
+
+    /* The X: a circle of 24px around the icon of 16px. With the gap of 4px
+       the icon is 8px from the text, and with the inset of 8px it is 12px
+       from the edge. The area for a finger is 40px (after:-inset-2). */
+    .dismiss-chip-x {
+      @apply relative grid size-6 shrink-0 cursor-pointer place-items-center rounded-full;
+      @apply after:absolute after:-inset-2 after:content-[''];
+      @apply control-states;
+    }
+  }
+
+  /* Figma "DismissChips": the chips that remove what is on (the name filter,
+     the pins), in one row. The row does not wrap. On a narrow phone only
+     the first chip gets shorter: the chip of the name filter, with its free
+     text. The other chip keeps its length, so its short label stays whole. */
+  .dismiss-chips {
+    @apply flex min-w-0 gap-1;
+
+    > * {
+      @apply shrink-0;
+    }
+
+    > :first-child {
+      @apply shrink;
+    }
+  }
+
   /* Figma "Desktop Zoom Buttons": the camera controls, grouped */
   .zoom-buttons {
     @apply pointer-events-auto flex items-center gap-1.5;
@@ -404,6 +468,35 @@
     .nav-filters {
       @apply pointer-events-auto;
       grid-area: filters;
+    }
+
+    /* The chips that remove the name filter and the pins (DismissChips).
+       They are in the page only when one of them is on. They are always on
+       a row of their own, so the timeline and the category chips do not
+       move when a chip shows or goes.
+       Base/tablet: a row of the grid under the category chips, from the
+       left, as the rows above it. The category row scrolls sideways and is
+       wider than a phone: a chip at its end is off the screen. The row has
+       no area in the template: with no chips the grid has no empty row and
+       no extra gap.
+       Desktop: an item of the group (.nav-controls) that is as wide as the
+       group, so it is a line of its own under the other controls. Its chips
+       are in the centre, as each line of the group: under the timeline and
+       the category chips when the two are on one line, under the category
+       chips when they are below the timeline.
+       Only the chips take the pointer. The space beside them is the map:
+       a drag that starts there moves the map. */
+    .nav-dismiss {
+      @apply px-(--page-px);
+      grid-column: 1 / -1;
+
+      @variant desktop {
+        @apply basis-full justify-center px-0;
+      }
+
+      > * {
+        @apply pointer-events-auto;
+      }
     }
 
     /* the code of the other language (two letters), in a circle */

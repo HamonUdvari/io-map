@@ -40,6 +40,10 @@
     "emptyPinsMatchTitle": "No pinned organisations match",
     "emptyPinsMatchText": "The name filter hides all the organisations that you pinned. Clear all filters to see them.",
     "clearPins": "Clear all pins",
+    "chipFilter": "Filter: {text}",
+    "chipPins": "Pins",
+    "chipRemove": "{label}, remove",
+    "chipsLegend": "Filter and pins that are on",
     "pin": "Pin {name}",
     "panel": "Panel",
     "close": "Close"

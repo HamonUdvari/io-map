@@ -40,6 +40,10 @@
     "emptyPinsMatchTitle": "Aucune organisation épinglée ne correspond",
     "emptyPinsMatchText": "Le filtre par nom masque toutes les organisations que vous avez épinglées. Effacez tous les filtres pour les voir.",
     "clearPins": "Retirer toutes les épingles",
+    "chipFilter": "Filtre : {text}",
+    "chipPins": "Épingles",
+    "chipRemove": "{label}, retirer",
+    "chipsLegend": "Filtre et épingles actifs",
     "pin": "Épingler {name}",
     "panel": "Panneau",
     "close": "Fermer"

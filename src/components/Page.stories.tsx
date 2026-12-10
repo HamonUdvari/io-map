@@ -5,6 +5,7 @@ import { useComputed, useSignal } from "@preact/signals";
 import MapCanvas from "./MapCanvas";
 import YearTimeline from "./YearTimeline";
 import CategoryFilters from "./CategoryFilters";
+import DismissChips from "./DismissChips";
 import Organisations from "./Organisations";
 import ZoomButtons from "./ZoomButtons";
 import Button from "./Button";
@@ -119,6 +120,7 @@ function SitePage({
           <div class="nav-controls">
             <YearTimeline class="nav-timeline" />
             <CategoryFilters class="nav-filters" />
+            <DismissChips class="nav-dismiss" />
           </div>
         </nav>
 
