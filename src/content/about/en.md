@@ -8,8 +8,6 @@ The project is intended as a research tool for historians, research scholars int
 
 Work on this project is ongoing and the database is being continuously updated. The latest version was updated on dd/mm/yyyy. We welcome suggestions, resources, and contacts that will help add new layers of details to this project. We are also keen to collaborate with researchers who may be interested in using data from this project for related realisations.
 
-Test
-
 [cdhm@graduateinstitute.ch](mailto:cdhm@graduateinstitute.ch)
 
 ## Methodology
